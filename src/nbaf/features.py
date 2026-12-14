@@ -104,6 +104,11 @@ def build_features() -> pd.DataFrame:
         row["home_win"] = (float(r.home_score > r.away_score) if r.completed else np.nan)
         rows.append(row)
 
+        # rest for later games comes from the schedule (known in advance)
+        if r.completed or r.start_utc > pd.Timestamp.now(tz="UTC"):
+            for t in (r.home_id, r.away_id):
+                last_date[t] = r.game_date
+
         # ---- postgame updates (only once the game is final) ----
         if r.completed and not (pd.isna(r.home_score) or pd.isna(r.away_score)):
             mov = r.home_score - r.away_score
@@ -114,7 +119,6 @@ def build_features() -> pd.DataFrame:
             elo[r.home_id] += delta
             elo[r.away_id] -= delta
             for t in (r.home_id, r.away_id):
-                last_date[t] = r.game_date
                 x = tg_idx.get((r.game_id, t))
                 if x is not None and not math.isnan(x.ortg):
                     hist[t].append((x.ortg, x.drtg, x.game_poss))

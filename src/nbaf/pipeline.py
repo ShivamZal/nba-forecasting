@@ -9,7 +9,7 @@ import datetime as dt
 
 import pandas as pd
 
-from . import data, features, model
+from . import data, features, model, simulate
 from .config import CURRENT_SEASON, LOG_DIR, PROC_DIR
 
 PRED_LOG = LOG_DIR / "predictions_log.csv"
@@ -69,6 +69,14 @@ def run(download: bool = True, force: bool = False) -> dict:
     summary.to_parquet(PROC_DIR / "backtest_summary.parquet", index=False)
     model.coefficients(m).to_parquet(PROC_DIR / "coefficients.parquet", index=False)
     up.to_parquet(PROC_DIR / "upcoming.parquet", index=False)
+    rem = feats[(feats.season == CURRENT_SEASON) & (~feats.completed)
+                & (feats.start_utc > now_utc())].copy()
+    rem["model_prob"] = m.predict_proba(rem[features.FEATURES])[:, 1]
+    rem.to_parquet(PROC_DIR / "remaining.parquet", index=False)
+    summ, seeds = simulate.simulate(feats, rem, CURRENT_SEASON, n_sims=10_000)
+    summ.to_parquet(PROC_DIR / "sim_summary.parquet", index=False)
+    seeds.to_parquet(PROC_DIR / "sim_seeds.parquet", index=False)
+    simulate.standings(feats, CURRENT_SEASON).to_parquet(PROC_DIR / "standings.parquet", index=False)
     out["logged"] = log_predictions(up) if not up.empty else 0
     out["upcoming"] = len(up)
     out["last_game"] = str(feats[feats.completed].game_date.max())
