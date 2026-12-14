@@ -8,7 +8,6 @@ import plotly.express as px  # noqa: E402
 import streamlit as st  # noqa: E402
 
 from nbaf import paper  # noqa: E402
-from nbaf.data import query  # noqa: E402
 from nbaf.ui import footer, header, load, pct, season_label  # noqa: E402
 
 header("Paper-trading forward test",
@@ -54,13 +53,10 @@ def pnl_chart(d: pd.DataFrame):
 tab1, tab2 = st.tabs(["Forward log (live from Dec 14, 2026)", "Retro test (same rules, past games)"])
 
 with tab1:
-    if not paper.PAPER_LOG.exists():
+    if load("paper_settled").empty:
         st.caption("No picks logged yet.")
     else:
-        log = pd.read_csv(paper.PAPER_LOG)
-        games = query("SELECT game_id, completed, home_abbr, away_abbr, home_score, away_score FROM games")
-        box = query("SELECT game_id, athlete_id, did_not_play, minutes, pts, reb, ast FROM player_games")
-        s = paper.settle(log, games, box)
+        s = load("paper_settled")
         done = s[s.status.isin(["win", "loss"])]
         c = st.columns(4)
         c[0].metric("Picks logged", len(s))

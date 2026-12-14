@@ -24,6 +24,11 @@ from .config import LOG_DIR
 
 STAKE = 10.0
 MIN_MINUTES = 20.0        # only rotation players for prop picks
+# Picking the single most confident prop out of hundreds each day overstates its
+# probability (winner's curse). This factor shrinks prop probabilities toward 50%;
+# it was fit on the 2025-26 retro test (hit rate 72.8% vs 79.8% predicted) and is
+# checked out of sample on 2026-27.
+PROP_SHRINK = 0.76
 PAPER_LOG = LOG_DIR / "paper_picks.csv"
 ODDS_LABEL = "Model fair odds (no sportsbook line, no vig)"
 
@@ -56,7 +61,7 @@ def prop_candidates(pp: pd.DataFrame) -> pd.DataFrame:
             if pd.isna(avg) or avg < 1:
                 continue
             line = ref_line(avg)
-            po = props.prob_over(rr, s, line)
+            po = 0.5 + PROP_SHRINK * (props.prob_over(rr, s, line) - 0.5)
             side, prob = ("over", po) if po >= .5 else ("under", 1 - po)
             rows.append(dict(game_id=rr.game_id, athlete_id=rr.athlete_id, player=rr.player,
                              team=rr.team_abbr, stat=s, line=line, side=side, prob=prob,

@@ -1,7 +1,7 @@
 """Player projections for points, rebounds and assists with 80% ranges.
 
-Quantile gradient boosting (10th / 50th / 90th percentile) on pregame
-features. Every rolling feature is shifted so a game never sees its own box
+Gradient boosting point projections on pregame features, with 80% ranges
+from out-of-fold error quantiles. Every rolling feature is shifted so a game never sees its own box
 score. Projections assume the player plays: there is no free injury feed here.
 """
 from __future__ import annotations
@@ -14,7 +14,6 @@ from .data import query
 
 STATS = ["pts", "reb", "ast"]
 STAT_NAMES = {"pts": "Points", "reb": "Rebounds", "ast": "Assists"}
-QUANTILES = {"p10": 0.10, "p50": 0.50, "p90": 0.90}
 FIRST_TRAIN_SEASON = 2024
 
 
@@ -77,29 +76,46 @@ def feature_cols(stat: str) -> list[str]:
             f"{stat}_prev", f"opp_{stat}_factor"]
 
 
-def _model(q: float):
-    return HistGradientBoostingRegressor(loss="quantile", quantile=q, max_iter=250,
-                                         learning_rate=0.06, max_leaf_nodes=31,
-                                         min_samples_leaf=80, random_state=0)
+def _model():
+    return HistGradientBoostingRegressor(loss="absolute_error", max_iter=300, learning_rate=0.05,
+                                         max_leaf_nodes=31, min_samples_leaf=80,
+                                         early_stopping=False, random_state=0)
+
+
+N_BINS = 10
 
 
 def fit_models(train: pd.DataFrame) -> dict:
+    """Point model per stat, plus residual quantiles from out-of-fold predictions.
+
+    The 80% range is the projection plus the 10th / 90th percentile of
+    out-of-fold errors among players with similar projections (10 bins).
+    """
+    from sklearn.model_selection import GroupKFold, cross_val_predict
     models = {}
     for s in STATS:
         X, y = train[feature_cols(s)], train[s]
-        models[s] = {k: _model(q).fit(X, y) for k, q in QUANTILES.items()}
+        oof = cross_val_predict(_model(), X, y, groups=train["game_date"].astype(str),
+                                cv=GroupKFold(n_splits=4))
+        edges = np.unique(np.quantile(oof, np.linspace(0, 1, N_BINS + 1)))
+        b = np.clip(np.searchsorted(edges, oof, side="right") - 1, 0, len(edges) - 2)
+        res = y.to_numpy() - oof
+        q = pd.DataFrame({"b": b, "r": res}).groupby("b").r.quantile([.1, .9]).unstack()
+        models[s] = dict(point=_model().fit(X, y), edges=edges,
+                         lo=q[0.1].reindex(range(len(edges) - 1)).ffill().bfill().to_numpy(),
+                         hi=q[0.9].reindex(range(len(edges) - 1)).ffill().bfill().to_numpy())
     return models
 
 
 def predict(models: dict, df: pd.DataFrame) -> pd.DataFrame:
     out = df.copy()
     for s in STATS:
-        X = out[feature_cols(s)]
-        for k, m in models[s].items():
-            out[f"{s}_{k}"] = m.predict(X)
-        lo = out[[f"{s}_p10", f"{s}_p50", f"{s}_p90"]].to_numpy()
-        lo.sort(axis=1)                       # keep quantiles ordered
-        out[[f"{s}_p10", f"{s}_p50", f"{s}_p90"]] = np.clip(lo, 0, None)
+        m = models[s]
+        pt = np.clip(m["point"].predict(out[feature_cols(s)]), 0, None)
+        b = np.clip(np.searchsorted(m["edges"], pt, side="right") - 1, 0, len(m["edges"]) - 2)
+        out[f"{s}_p50"] = pt
+        out[f"{s}_p10"] = np.clip(pt + m["lo"][b], 0, None)
+        out[f"{s}_p90"] = np.clip(pt + m["hi"][b], 0, None)
     return out
 
 

@@ -112,6 +112,8 @@ def run_props(feats: pd.DataFrame, game_preds: pd.DataFrame, up: pd.DataFrame) -
     pp[keep].to_parquet(PROC_DIR / "props_upcoming.parquet", index=False)
     out["props_upcoming"] = len(pp)
 
+    _save_paper_settled()
+
     # today's paper picks (ET slate), logged only before the first involved tip-off
     now = now_utc()
     et = up.assign(slate=pd.to_datetime(up.start_utc).dt.tz_convert("America/New_York").dt.date)
@@ -120,4 +122,19 @@ def run_props(feats: pd.DataFrame, game_preds: pd.DataFrame, up: pd.DataFrame) -
     if not slate.empty and not pp.empty:
         picks = paper.make_picks(slate, pp[pp.game_id.isin(slate.game_id)])
         out["paper_logged"] = paper.log_picks(picks, str(today), slate, now)
+    _save_paper_settled()
     return out
+
+
+def _save_paper_settled() -> None:
+    """Grade the append-only pick log into a separate file the app reads."""
+    if not paper.PAPER_LOG.exists():
+        return
+    log = pd.read_csv(paper.PAPER_LOG)
+    games = data.query("SELECT game_id, completed, home_abbr, away_abbr, home_score, "
+                       "away_score FROM games")
+    box = data.query("SELECT game_id, athlete_id, did_not_play, minutes, pts, reb, ast "
+                     "FROM player_games")
+    s = paper.settle(log, games, box)
+    s["leg_results"] = s.leg_results.map(lambda x: ",".join(x))
+    s.to_parquet(PROC_DIR / "paper_settled.parquet", index=False)
