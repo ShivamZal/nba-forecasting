@@ -1,0 +1,1990 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>NBA forecasting app preview</title>
+<meta name="claude:search" content="Static preview of a Streamlit NBA probabilistic forecasting app: win-probability backtest, calibration, accuracy tracker, playoff simulation, paper-trading test, matchups and player projections.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--fg:light-dark(#0b0f1a,#e8ebf5);
+--muted:light-dark(#5a6275,#9aa2b8);--line:light-dark(#dfe3ee,#232a3d);--zone:light-dark(#eef2ff,#121a33);
+--accent:#1240e0;--accent2:light-dark(#1240e0,#7d9bff)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 Inter,system-ui,sans-serif}
+header.top{background:var(--accent);color:#fff;padding:22px 32px}
+header.top h1{margin:0;font:600 26px/1.2 "Space Grotesk",Inter,sans-serif;letter-spacing:-.01em}
+header.top p{margin:6px 0 0;opacity:.85;font-size:14px}
+.layout{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+nav{border-right:1px solid var(--line);padding:20px 14px;position:sticky;top:0;align-self:start;height:100vh;background:var(--zone)}
+nav a{display:block;padding:7px 10px;border-radius:6px;color:var(--fg);text-decoration:none;font-size:14px}
+nav a:hover{background:light-dark(#dfe6ff,#1b2546)}nav .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:4px 10px 8px}
+main{padding:8px 36px 60px;min-width:0}
+section{border-bottom:1px solid var(--line);padding:28px 0}
+section>h2{font:600 22px/1.25 "Space Grotesk",Inter,sans-serif;margin:0 0 4px}
+section>.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+h3{font:600 16px "Space Grotesk",Inter,sans-serif;margin:26px 0 8px}h4{margin:14px 0 6px;font-size:14px}
+.cap,.muted{color:var(--muted);font-size:13px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:14px 0}
+.metric{border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.m-label{font-size:12px;color:var(--muted)}.m-value{font:600 26px "Space Grotesk",Inter,sans-serif}.m-sub{font-size:12px;color:var(--muted)}
+.tbl{border-collapse:collapse;width:100%;font-size:13px;margin:6px 0 10px;font-variant-numeric:tabular-nums}
+.tbl th{text-align:left;font-weight:600;border-bottom:2px solid var(--line);padding:6px 8px;white-space:nowrap}
+.tbl td{border-bottom:1px solid var(--line);padding:5px 8px}
+.tbl tbody tr:hover{background:var(--zone)}
+.pbar{position:relative;background:var(--zone);border-radius:4px;height:20px;min-width:90px}
+.pbar span{position:absolute;inset:0 auto 0 0;background:light-dark(#b9c8ff,#2a46a8);border-radius:4px}
+.pbar em{position:relative;font-style:normal;font-size:12px;padding-left:6px;line-height:20px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.note{background:var(--zone);border-left:3px solid var(--accent);padding:10px 14px;border-radius:4px;font-size:14px;margin:12px 0}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:12px 0}
+.tab{padding:6px 12px;font-size:13px;color:var(--muted)}.tab.on{color:var(--accent2);border-bottom:2px solid var(--accent2)}
+details{margin:8px 0}summary{cursor:pointer;font-size:14px}
+details.game{border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+details.game summary{display:flex;gap:12px;align-items:center}
+.pill{margin-left:auto;background:var(--zone);border-radius:99px;padding:2px 10px;font-size:12px}
+.brief{font-size:14px;margin:8px 0}.brief p{margin:6px 0}
+.banner{background:light-dark(#fff7e6,#2a2210);border-bottom:1px solid var(--line);padding:9px 32px;font-size:13px}
+footer{color:var(--muted);font-size:12px;padding:20px 0}
+@media(max-width:860px){.layout{grid-template-columns:1fr}nav{display:none}.two{grid-template-columns:1fr}main{padding:8px 16px}}
+</style></head><body>
+<header class="top"><h1>NBA Probabilistic Forecasting</h1>
+<p>Static preview of the Streamlit app, built from the same data on Dec 14, 2026. Results through Dec 13, 2026.</p></header>
+<div class="banner">Read-only preview: the live app has a sidebar of separate pages, a game dropdown and tabs. Here
+the seven pages are stacked on one page. Nothing has been published.</div>
+<div class="layout"><nav><div class="lbl">Pages</div><a href="#home">Home</a><a href="#model">Win-probability model</a><a href="#tracker">Accuracy tracker</a><a href="#playoffs">Playoff picture</a><a href="#paper">Paper trading</a><a href="#matchups">Matchups</a><a href="#props">Player projections</a></nav>
+<main><section id="home"><h2>Home</h2><p class="sub">Pregame win probabilities, backtested by season and tracked forward.</p>
+<p>This app forecasts NBA games as <b>probabilities</b>, then grades itself with proper scoring
+rules (Brier score, log loss) and calibration. Every input is pregame information: ratings and
+rest come only from games that were final before tip-off.</p>
+<div class="metrics"><div class="metric"><div class="m-label">2024-25 accuracy</div><div class="m-value">66.5%</div><div class="m-sub">Brier 0.211 · log loss 0.607 · 1321 games</div></div><div class="metric"><div class="m-label">2025-26 accuracy</div><div class="m-value">68.2%</div><div class="m-sub">Brier 0.206 · log loss 0.598 · 1322 games</div></div><div class="metric"><div class="m-label">2026-27 accuracy</div><div class="m-value">63.5%</div><div class="m-sub">Brier 0.222 · log loss 0.636 · 370 games</div></div></div>
+<h3>Upcoming games</h3><table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Tip-off (ET)</th>
+      <th>Matchup</th>
+      <th>Home win prob</th>
+      <th>Model pick</th>
+      <th>Pick prob</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Mon Dec 14, 7:00 PM</td>
+      <td>TOR @ CHA</td>
+      <td>46.4%</td>
+      <td>TOR</td>
+      <td>53.6%</td>
+    </tr>
+    <tr>
+      <td>Mon Dec 14, 7:00 PM</td>
+      <td>BKN @ DET</td>
+      <td>79.4%</td>
+      <td>DET</td>
+      <td>79.4%</td>
+    </tr>
+    <tr>
+      <td>Mon Dec 14, 7:00 PM</td>
+      <td>PHI @ ORL</td>
+      <td>58.6%</td>
+      <td>ORL</td>
+      <td>58.6%</td>
+    </tr>
+    <tr>
+      <td>Mon Dec 14, 7:30 PM</td>
+      <td>WSH @ BOS</td>
+      <td>84.2%</td>
+      <td>BOS</td>
+      <td>84.2%</td>
+    </tr>
+    <tr>
+      <td>Mon Dec 14, 8:00 PM</td>
+      <td>MIA @ CHI</td>
+      <td>27.4%</td>
+      <td>MIA</td>
+      <td>72.6%</td>
+    </tr>
+    <tr>
+      <td>Mon Dec 14, 8:00 PM</td>
+      <td>MIL @ DAL</td>
+      <td>78.5%</td>
+      <td>DAL</td>
+      <td>78.5%</td>
+    </tr>
+    <tr>
+      <td>Mon Dec 14, 8:00 PM</td>
+      <td>GS @ MEM</td>
+      <td>64.5%</td>
+      <td>MEM</td>
+      <td>64.5%</td>
+    </tr>
+    <tr>
+      <td>Mon Dec 14, 8:30 PM</td>
+      <td>NY @ HOU</td>
+      <td>58.5%</td>
+      <td>HOU</td>
+      <td>58.5%</td>
+    </tr>
+    <tr>
+      <td>Mon Dec 14, 9:00 PM</td>
+      <td>ATL @ PHX</td>
+      <td>38.7%</td>
+      <td>ATL</td>
+      <td>61.3%</td>
+    </tr>
+    <tr>
+      <td>Mon Dec 14, 9:00 PM</td>
+      <td>MIN @ UTAH</td>
+      <td>22.3%</td>
+      <td>MIN</td>
+      <td>77.7%</td>
+    </tr>
+    <tr>
+      <td>Mon Dec 14, 10:00 PM</td>
+      <td>NO @ LAL</td>
+      <td>85.2%</td>
+      <td>LAL</td>
+      <td>85.2%</td>
+    </tr>
+    <tr>
+      <td>Tue Dec 15, 8:00 PM</td>
+      <td>SA @ CLE</td>
+      <td>23.1%</td>
+      <td>SA</td>
+      <td>76.9%</td>
+    </tr>
+    <tr>
+      <td>Tue Dec 15, 11:00 PM</td>
+      <td>DEN @ POR</td>
+      <td>61.5%</td>
+      <td>POR</td>
+      <td>61.5%</td>
+    </tr>
+  </tbody>
+</table></section><section id="model"><h2>Win-probability model</h2><p class="sub">Season-by-season walk-forward backtest</p>
+<p class="cap">Walk-forward: each season is predicted by a model trained only on earlier seasons.
+The 2026-27 row covers games through the latest result in the data.</p>
+<table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Season</th>
+      <th>Model</th>
+      <th>Games</th>
+      <th>Accuracy</th>
+      <th>Brier (lower is better)</th>
+      <th>Log loss (lower is better)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>2024-25</td>
+      <td>Model (logistic)</td>
+      <td>1321</td>
+      <td>66.5%</td>
+      <td>0.2105</td>
+      <td>0.6072</td>
+    </tr>
+    <tr>
+      <td>2024-25</td>
+      <td>Elo only</td>
+      <td>1321</td>
+      <td>65.7%</td>
+      <td>0.2141</td>
+      <td>0.6159</td>
+    </tr>
+    <tr>
+      <td>2024-25</td>
+      <td>Baseline (home win rate)</td>
+      <td>1321</td>
+      <td>54.5%</td>
+      <td>0.2480</td>
+      <td>0.6891</td>
+    </tr>
+    <tr>
+      <td>2025-26</td>
+      <td>Model (logistic)</td>
+      <td>1322</td>
+      <td>68.2%</td>
+      <td>0.2058</td>
+      <td>0.5983</td>
+    </tr>
+    <tr>
+      <td>2025-26</td>
+      <td>Elo only</td>
+      <td>1322</td>
+      <td>68.3%</td>
+      <td>0.2077</td>
+      <td>0.6036</td>
+    </tr>
+    <tr>
+      <td>2025-26</td>
+      <td>Baseline (home win rate)</td>
+      <td>1322</td>
+      <td>55.5%</td>
+      <td>0.2470</td>
+      <td>0.6872</td>
+    </tr>
+    <tr>
+      <td>2026-27</td>
+      <td>Model (logistic)</td>
+      <td>370</td>
+      <td>63.5%</td>
+      <td>0.2223</td>
+      <td>0.6363</td>
+    </tr>
+    <tr>
+      <td>2026-27</td>
+      <td>Elo only</td>
+      <td>370</td>
+      <td>61.9%</td>
+      <td>0.2297</td>
+      <td>0.6529</td>
+    </tr>
+    <tr>
+      <td>2026-27</td>
+      <td>Baseline (home win rate)</td>
+      <td>370</td>
+      <td>50.8%</td>
+      <td>0.2516</td>
+      <td>0.6964</td>
+    </tr>
+  </tbody>
+</table>
+<h3>Brier score by season</h3><div style="height:320px; width:100%;">                            <div id="a4bd34a6-5d5a-4551-9095-d4dcbfb0ecf2" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("a4bd34a6-5d5a-4551-9095-d4dcbfb0ecf2")) {                    Plotly.newPlot(                        "a4bd34a6-5d5a-4551-9095-d4dcbfb0ecf2",                        [{"marker":{"color":"#1240e0"},"name":"Model (logistic)","text":["0.211","0.206","0.222"],"textposition":"outside","x":["2024-25","2025-26","2026-27"],"y":{"dtype":"f8","bdata":"GrJqmMvxyj9Gy7hOLljKP2x8lXuzc8w\u002f"},"type":"bar"},{"marker":{"color":"#e0661f"},"name":"Elo only","text":["0.214","0.208","0.230"],"textposition":"outside","x":["2024-25","2025-26","2026-27"],"y":{"dtype":"f8","bdata":"a+I84Ahoyz91nRY7WJTKP5wBt2PqZs0\u002f"},"type":"bar"},{"marker":{"color":"#8a8f9c"},"name":"Baseline (home win rate)","text":["0.248","0.247","0.252"],"textposition":"outside","x":["2024-25","2025-26","2026-27"],"y":{"dtype":"f8","bdata":"IuJOqbO9zz8JveU1vp7PP0xiD5WcGtA\u002f"},"type":"bar"}],                        {"template":{"data":{"histogram2dcontour":[{"type":"histogram2dcontour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"choropleth":[{"type":"choropleth","colorbar":{"outlinewidth":0,"ticks":""}}],"histogram2d":[{"type":"histogram2d","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"heatmap":[{"type":"heatmap","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"contourcarpet":[{"type":"contourcarpet","colorbar":{"outlinewidth":0,"ticks":""}}],"contour":[{"type":"contour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"surface":[{"type":"surface","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"mesh3d":[{"type":"mesh3d","colorbar":{"outlinewidth":0,"ticks":""}}],"scatter":[{"fillpattern":{"fillmode":"overlay","size":10,"solidity":0.2},"type":"scatter"}],"parcoords":[{"type":"parcoords","line":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolargl":[{"type":"scatterpolargl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"bar":[{"error_x":{"color":"#2a3f5f"},"error_y":{"color":"#2a3f5f"},"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"bar"}],"scattergeo":[{"type":"scattergeo","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolar":[{"type":"scatterpolar","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"histogram":[{"marker":{"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"histogram"}],"scattergl":[{"type":"scattergl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatter3d":[{"type":"scatter3d","line":{"colorbar":{"outlinewidth":0,"ticks":""}},"marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattermap":[{"type":"scattermap","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterternary":[{"type":"scatterternary","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattercarpet":[{"type":"scattercarpet","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"carpet":[{"aaxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"baxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"type":"carpet"}],"table":[{"cells":{"fill":{"color":"#EBF0F8"},"line":{"color":"white"}},"header":{"fill":{"color":"#C8D4E3"},"line":{"color":"white"}},"type":"table"}],"barpolar":[{"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"barpolar"}],"pie":[{"automargin":true,"type":"pie"}]},"layout":{"autotypenumbers":"strict","colorway":["#636efa","#EF553B","#00cc96","#ab63fa","#FFA15A","#19d3f3","#FF6692","#B6E880","#FF97FF","#FECB52"],"font":{"color":"#2a3f5f"},"hovermode":"closest","hoverlabel":{"align":"left"},"paper_bgcolor":"white","plot_bgcolor":"#E5ECF6","polar":{"bgcolor":"#E5ECF6","angularaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"radialaxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"ternary":{"bgcolor":"#E5ECF6","aaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"baxis":{"gridcolor":"white","linecolor":"white","ticks":""},"caxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"coloraxis":{"colorbar":{"outlinewidth":0,"ticks":""}},"colorscale":{"sequential":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"sequentialminus":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"diverging":[[0,"#8e0152"],[0.1,"#c51b7d"],[0.2,"#de77ae"],[0.3,"#f1b6da"],[0.4,"#fde0ef"],[0.5,"#f7f7f7"],[0.6,"#e6f5d0"],[0.7,"#b8e186"],[0.8,"#7fbc41"],[0.9,"#4d9221"],[1,"#276419"]]},"xaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"yaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"scene":{"xaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"yaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"zaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2}},"shapedefaults":{"line":{"color":"#2a3f5f"}},"annotationdefaults":{"arrowcolor":"#2a3f5f","arrowhead":0,"arrowwidth":1},"geo":{"bgcolor":"white","landcolor":"#E5ECF6","subunitcolor":"white","showland":true,"showlakes":true,"lakecolor":"white"},"title":{"x":0.05}}},"yaxis":{"title":{"text":"Brier score (lower is better)"},"range":[0.18,0.26],"gridcolor":"rgba(125,132,150,.18)","zerolinecolor":"rgba(125,132,150,.3)"},"barmode":"group","margin":{"l":48,"r":16,"t":28,"b":40},"font":{"family":"Inter, system-ui, sans-serif","size":12,"color":"#7d8496"},"legend":{"orientation":"h","y":1.12,"x":0},"height":320,"paper_bgcolor":"rgba(0,0,0,0)","plot_bgcolor":"rgba(0,0,0,0)","xaxis":{"gridcolor":"rgba(125,132,150,.18)","zerolinecolor":"rgba(125,132,150,.3)"}},                        {"displayModeBar": false, "responsive": true}                    )                };            </script>        </div>
+<h3>Calibration</h3>
+<p class="cap">When the model says 70%, does the home team win about 70% of the time? Points near
+the dashed line mean well calibrated. Marker size shows how many games fall in the bin.</p>
+<div style="height:400px; width:100%;">                            <div id="814742b2-c5a4-4587-8d9e-b56c3e6b9c2a" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("814742b2-c5a4-4587-8d9e-b56c3e6b9c2a")) {                    Plotly.newPlot(                        "814742b2-c5a4-4587-8d9e-b56c3e6b9c2a",                        [{"line":{"color":"#8a8f9c","dash":"dash"},"mode":"lines","name":"Perfect calibration","x":[0,1],"y":[0,1],"type":"scatter"},{"hovertemplate":"predicted %{x:.1%}\u003cbr\u003eactual %{y:.1%}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#1240e0"},"marker":{"size":{"dtype":"f8","bdata":"AAAAAAAAGEAAAAAAAAAYQN1Jw+ujNiJAOGjNmYgtK0DvT8VBa84uQAAAAAAAADJA+6iNhIGAMUAlDASsji8wQIUsZCELWSRAAAAAAAAAGEA="}},"mode":"lines+markers","name":"Model","x":{"dtype":"f8","bdata":"9R2vT9IPtD+9KvN+WlzEP8zLoFRfP9A\u002fR8R0tieV1j9iYrUL4NfcPxq4N7tClOE\u002f1zvl9VvC5D+JgKkuw+znPy3mJsYeAus\u002fRRxxi6+J7T8="},"y":{"dtype":"f8","bdata":"kiRJkiRJsj9zxpwxZ8y5PwAAAAAAQNI\u002fQDAkW0Rz1j8FJx7dqo\u002fdP6mNhIGA1eE\u002fntziyS2e5D\u002f3b\u002f\u002f2b\u002f\u002fmP3jzCNVn2uo\u002fVVVVVVVV7T8="},"type":"scatter"},{"hovertemplate":"predicted %{x:.1%}\u003cbr\u003eactual %{y:.1%}\u003cextra\u003e\u003c\u002fextra\u003e","line":{"color":"#e0661f"},"marker":{"size":{"dtype":"f8","bdata":"AAAAAAAAGEAAAAAAAAAYQBQ7sRM7sRtAzdVczdVcJUBdzdVczdUqQCqjMiqjMi5AAAAAAAAAMkDe4z3e4z0xQBqVURmVUSlAAAAAAAAAGEA="}},"mode":"lines+markers","name":"Elo only","x":{"dtype":"f8","bdata":"0scp5g2ytj9mVTSAAuzEP\u002fZFRkxvUtA\u002fViDpFGme1j9lJRiiz+fcPzNJF8Z\u002fp+E\u002fRTKj09zP5D\u002fOVwPYCPfnP8w5zCfIEes\u002fX\u002fH7LI977T8="},"y":{"dtype":"f8","bdata":"AAAAAAAAAAB2gynyWTe4Px3UQR3UQc0\u002fi5SBp1vz0z8d\u002fnSqt4TbP1N+Y5tRa+A\u002f5D3e4z3e4z8W\u002fBfNN2rlP6uqqqqqKuo\u002ffQzOx+B87D8="},"type":"scatter"}],                        {"template":{"data":{"histogram2dcontour":[{"type":"histogram2dcontour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"choropleth":[{"type":"choropleth","colorbar":{"outlinewidth":0,"ticks":""}}],"histogram2d":[{"type":"histogram2d","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"heatmap":[{"type":"heatmap","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"contourcarpet":[{"type":"contourcarpet","colorbar":{"outlinewidth":0,"ticks":""}}],"contour":[{"type":"contour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"surface":[{"type":"surface","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"mesh3d":[{"type":"mesh3d","colorbar":{"outlinewidth":0,"ticks":""}}],"scatter":[{"fillpattern":{"fillmode":"overlay","size":10,"solidity":0.2},"type":"scatter"}],"parcoords":[{"type":"parcoords","line":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolargl":[{"type":"scatterpolargl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"bar":[{"error_x":{"color":"#2a3f5f"},"error_y":{"color":"#2a3f5f"},"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"bar"}],"scattergeo":[{"type":"scattergeo","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolar":[{"type":"scatterpolar","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"histogram":[{"marker":{"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"histogram"}],"scattergl":[{"type":"scattergl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatter3d":[{"type":"scatter3d","line":{"colorbar":{"outlinewidth":0,"ticks":""}},"marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattermap":[{"type":"scattermap","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterternary":[{"type":"scatterternary","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattercarpet":[{"type":"scattercarpet","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"carpet":[{"aaxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"baxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"type":"carpet"}],"table":[{"cells":{"fill":{"color":"#EBF0F8"},"line":{"color":"white"}},"header":{"fill":{"color":"#C8D4E3"},"line":{"color":"white"}},"type":"table"}],"barpolar":[{"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"barpolar"}],"pie":[{"automargin":true,"type":"pie"}]},"layout":{"autotypenumbers":"strict","colorway":["#636efa","#EF553B","#00cc96","#ab63fa","#FFA15A","#19d3f3","#FF6692","#B6E880","#FF97FF","#FECB52"],"font":{"color":"#2a3f5f"},"hovermode":"closest","hoverlabel":{"align":"left"},"paper_bgcolor":"white","plot_bgcolor":"#E5ECF6","polar":{"bgcolor":"#E5ECF6","angularaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"radialaxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"ternary":{"bgcolor":"#E5ECF6","aaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"baxis":{"gridcolor":"white","linecolor":"white","ticks":""},"caxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"coloraxis":{"colorbar":{"outlinewidth":0,"ticks":""}},"colorscale":{"sequential":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"sequentialminus":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"diverging":[[0,"#8e0152"],[0.1,"#c51b7d"],[0.2,"#de77ae"],[0.3,"#f1b6da"],[0.4,"#fde0ef"],[0.5,"#f7f7f7"],[0.6,"#e6f5d0"],[0.7,"#b8e186"],[0.8,"#7fbc41"],[0.9,"#4d9221"],[1,"#276419"]]},"xaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"yaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"scene":{"xaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"yaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"zaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2}},"shapedefaults":{"line":{"color":"#2a3f5f"}},"annotationdefaults":{"arrowcolor":"#2a3f5f","arrowhead":0,"arrowwidth":1},"geo":{"bgcolor":"white","landcolor":"#E5ECF6","subunitcolor":"white","showland":true,"showlakes":true,"lakecolor":"white"},"title":{"x":0.05}}},"xaxis":{"title":{"text":"Predicted home win probability"},"tickformat":".0%","gridcolor":"rgba(125,132,150,.18)","zerolinecolor":"rgba(125,132,150,.3)"},"yaxis":{"title":{"text":"Actual home win rate"},"tickformat":".0%","gridcolor":"rgba(125,132,150,.18)","zerolinecolor":"rgba(125,132,150,.3)"},"margin":{"l":48,"r":16,"t":28,"b":40},"font":{"family":"Inter, system-ui, sans-serif","size":12,"color":"#7d8496"},"legend":{"orientation":"h","y":1.12,"x":0},"height":400,"paper_bgcolor":"rgba(0,0,0,0)","plot_bgcolor":"rgba(0,0,0,0)"},                        {"displayModeBar": false, "responsive": true}                    )                };            </script>        </div>
+<details><summary>Calibration table (all backtest seasons)</summary><table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Bin</th>
+      <th>Games</th>
+      <th>Predicted</th>
+      <th>Actual</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>(-0.001, 0.1]</td>
+      <td>14</td>
+      <td>7.8%</td>
+      <td>7.1%</td>
+    </tr>
+    <tr>
+      <td>(0.1, 0.2]</td>
+      <td>129</td>
+      <td>15.9%</td>
+      <td>10.1%</td>
+    </tr>
+    <tr>
+      <td>(0.2, 0.3]</td>
+      <td>256</td>
+      <td>25.4%</td>
+      <td>28.5%</td>
+    </tr>
+    <tr>
+      <td>(0.3, 0.4]</td>
+      <td>382</td>
+      <td>35.3%</td>
+      <td>35.1%</td>
+    </tr>
+    <tr>
+      <td>(0.4, 0.5]</td>
+      <td>433</td>
+      <td>45.1%</td>
+      <td>46.2%</td>
+    </tr>
+    <tr>
+      <td>(0.5, 0.6]</td>
+      <td>506</td>
+      <td>54.9%</td>
+      <td>55.7%</td>
+    </tr>
+    <tr>
+      <td>(0.6, 0.7]</td>
+      <td>492</td>
+      <td>64.9%</td>
+      <td>64.4%</td>
+    </tr>
+    <tr>
+      <td>(0.7, 0.8]</td>
+      <td>455</td>
+      <td>74.8%</td>
+      <td>71.9%</td>
+    </tr>
+    <tr>
+      <td>(0.8, 0.9]</td>
+      <td>286</td>
+      <td>84.4%</td>
+      <td>83.9%</td>
+    </tr>
+    <tr>
+      <td>(0.9, 1.0]</td>
+      <td>60</td>
+      <td>92.3%</td>
+      <td>91.7%</td>
+    </tr>
+  </tbody>
+</table></details>
+<h3>What drives the current model</h3>
+<p class="cap">Standardized logistic-regression coefficients, trained on all completed games.</p>
+<div style="height:300px; width:100%;">                            <div id="f0fabdcd-7ff6-4735-811e-cdd9aa6082c0" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("f0fabdcd-7ff6-4735-811e-cdd9aa6082c0")) {                    Plotly.newPlot(                        "f0fabdcd-7ff6-4735-811e-cdd9aa6082c0",                        [{"marker":{"color":"#1240e0"},"orientation":"h","x":{"dtype":"f8","bdata":"OKeFmP9gvr++XDCSRUuSP81WIrrqjJQ\u002fnhkGbnhntT+3l6jbL4DBPw2HBFGTztM\u002fLNRnyrdI4D8="},"y":["home_b2b","home_court","rest_diff","away_b2b","net_form_diff","net_season_diff","elo_diff"],"type":"bar"}],                        {"template":{"data":{"histogram2dcontour":[{"type":"histogram2dcontour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"choropleth":[{"type":"choropleth","colorbar":{"outlinewidth":0,"ticks":""}}],"histogram2d":[{"type":"histogram2d","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"heatmap":[{"type":"heatmap","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"contourcarpet":[{"type":"contourcarpet","colorbar":{"outlinewidth":0,"ticks":""}}],"contour":[{"type":"contour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"surface":[{"type":"surface","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"mesh3d":[{"type":"mesh3d","colorbar":{"outlinewidth":0,"ticks":""}}],"scatter":[{"fillpattern":{"fillmode":"overlay","size":10,"solidity":0.2},"type":"scatter"}],"parcoords":[{"type":"parcoords","line":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolargl":[{"type":"scatterpolargl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"bar":[{"error_x":{"color":"#2a3f5f"},"error_y":{"color":"#2a3f5f"},"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"bar"}],"scattergeo":[{"type":"scattergeo","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolar":[{"type":"scatterpolar","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"histogram":[{"marker":{"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"histogram"}],"scattergl":[{"type":"scattergl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatter3d":[{"type":"scatter3d","line":{"colorbar":{"outlinewidth":0,"ticks":""}},"marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattermap":[{"type":"scattermap","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterternary":[{"type":"scatterternary","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattercarpet":[{"type":"scattercarpet","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"carpet":[{"aaxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"baxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"type":"carpet"}],"table":[{"cells":{"fill":{"color":"#EBF0F8"},"line":{"color":"white"}},"header":{"fill":{"color":"#C8D4E3"},"line":{"color":"white"}},"type":"table"}],"barpolar":[{"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"barpolar"}],"pie":[{"automargin":true,"type":"pie"}]},"layout":{"autotypenumbers":"strict","colorway":["#636efa","#EF553B","#00cc96","#ab63fa","#FFA15A","#19d3f3","#FF6692","#B6E880","#FF97FF","#FECB52"],"font":{"color":"#2a3f5f"},"hovermode":"closest","hoverlabel":{"align":"left"},"paper_bgcolor":"white","plot_bgcolor":"#E5ECF6","polar":{"bgcolor":"#E5ECF6","angularaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"radialaxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"ternary":{"bgcolor":"#E5ECF6","aaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"baxis":{"gridcolor":"white","linecolor":"white","ticks":""},"caxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"coloraxis":{"colorbar":{"outlinewidth":0,"ticks":""}},"colorscale":{"sequential":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"sequentialminus":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"diverging":[[0,"#8e0152"],[0.1,"#c51b7d"],[0.2,"#de77ae"],[0.3,"#f1b6da"],[0.4,"#fde0ef"],[0.5,"#f7f7f7"],[0.6,"#e6f5d0"],[0.7,"#b8e186"],[0.8,"#7fbc41"],[0.9,"#4d9221"],[1,"#276419"]]},"xaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"yaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"scene":{"xaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"yaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"zaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2}},"shapedefaults":{"line":{"color":"#2a3f5f"}},"annotationdefaults":{"arrowcolor":"#2a3f5f","arrowhead":0,"arrowwidth":1},"geo":{"bgcolor":"white","landcolor":"#E5ECF6","subunitcolor":"white","showland":true,"showlakes":true,"lakecolor":"white"},"title":{"x":0.05}}},"xaxis":{"title":{"text":"Standardized coefficient (toward home win)"},"gridcolor":"rgba(125,132,150,.18)","zerolinecolor":"rgba(125,132,150,.3)"},"margin":{"l":48,"r":16,"t":28,"b":40},"font":{"family":"Inter, system-ui, sans-serif","size":12,"color":"#7d8496"},"legend":{"orientation":"h","y":1.12,"x":0},"height":300,"paper_bgcolor":"rgba(0,0,0,0)","plot_bgcolor":"rgba(0,0,0,0)","yaxis":{"gridcolor":"rgba(125,132,150,.18)","zerolinecolor":"rgba(125,132,150,.3)"}},                        {"displayModeBar": false, "responsive": true}                    )                };            </script>        </div></section><section id="tracker"><h2>Accuracy tracker</h2><p class="sub">2026-27 picks against actual results</p>
+<div class="tabs"><span class="tab on">Season so far (walk-forward)</span><span class="tab">Live log</span></div>
+<p class="cap">Each 2026-27 game predicted with only the pregame information the model
+would have had. The live log below is the stricter test.</p>
+<div class="metrics"><div class="metric"><div class="m-label">Games graded</div><div class="m-value">370</div></div><div class="metric"><div class="m-label">Picks correct</div><div class="m-value">235 (63.5%)</div></div><div class="metric"><div class="m-label">Brier score</div><div class="m-value">0.222</div><div class="m-sub">season to date</div></div><div class="metric"><div class="m-label">Last week</div><div class="m-value">55.9%</div><div class="m-sub">34 games</div></div></div><div style="height:320px; width:100%;">                            <div id="9e831946-9458-4c45-bec9-9d3c4ad23646" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("9e831946-9458-4c45-bec9-9d3c4ad23646")) {                    Plotly.newPlot(                        "9e831946-9458-4c45-bec9-9d3c4ad23646",                        [{"marker":{"color":"rgba(18,64,224,.35)"},"name":"Weekly accuracy","x":["2026-10-25T00:00:00.000000","2026-11-01T00:00:00.000000","2026-11-08T00:00:00.000000","2026-11-15T00:00:00.000000","2026-11-22T00:00:00.000000","2026-11-29T00:00:00.000000","2026-12-06T00:00:00.000000","2026-12-13T00:00:00.000000"],"y":{"dtype":"f8","bdata":"Bn1BX9AX5D8QjfWhsT7kP0J7Ce0ltOc\u002fl5aWlpaW5j8yMjIyMjLiPwAAAAAAAOI\u002fzczMzMzM5D\u002fi4eHh4eHhPw=="},"type":"bar"},{"line":{"color":"#1240e0","width":3},"mode":"lines+markers","name":"Season to date","x":["2026-10-25T00:00:00.000000","2026-11-01T00:00:00.000000","2026-11-08T00:00:00.000000","2026-11-15T00:00:00.000000","2026-11-22T00:00:00.000000","2026-11-29T00:00:00.000000","2026-12-06T00:00:00.000000","2026-12-13T00:00:00.000000"],"y":{"dtype":"f8","bdata":"Bn1BX9AX5D9DFrKQhSzkP6xXr169euU\u002fqHN7LTnE5T8IIYQQQgjlP6bIZ91giuQ\u002fJUmSJEmS5D8wRT7rBlPkPw=="},"type":"scatter"}],                        {"template":{"data":{"histogram2dcontour":[{"type":"histogram2dcontour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"choropleth":[{"type":"choropleth","colorbar":{"outlinewidth":0,"ticks":""}}],"histogram2d":[{"type":"histogram2d","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"heatmap":[{"type":"heatmap","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"contourcarpet":[{"type":"contourcarpet","colorbar":{"outlinewidth":0,"ticks":""}}],"contour":[{"type":"contour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"surface":[{"type":"surface","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"mesh3d":[{"type":"mesh3d","colorbar":{"outlinewidth":0,"ticks":""}}],"scatter":[{"fillpattern":{"fillmode":"overlay","size":10,"solidity":0.2},"type":"scatter"}],"parcoords":[{"type":"parcoords","line":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolargl":[{"type":"scatterpolargl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"bar":[{"error_x":{"color":"#2a3f5f"},"error_y":{"color":"#2a3f5f"},"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"bar"}],"scattergeo":[{"type":"scattergeo","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolar":[{"type":"scatterpolar","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"histogram":[{"marker":{"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"histogram"}],"scattergl":[{"type":"scattergl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatter3d":[{"type":"scatter3d","line":{"colorbar":{"outlinewidth":0,"ticks":""}},"marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattermap":[{"type":"scattermap","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterternary":[{"type":"scatterternary","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattercarpet":[{"type":"scattercarpet","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"carpet":[{"aaxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"baxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"type":"carpet"}],"table":[{"cells":{"fill":{"color":"#EBF0F8"},"line":{"color":"white"}},"header":{"fill":{"color":"#C8D4E3"},"line":{"color":"white"}},"type":"table"}],"barpolar":[{"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"barpolar"}],"pie":[{"automargin":true,"type":"pie"}]},"layout":{"autotypenumbers":"strict","colorway":["#636efa","#EF553B","#00cc96","#ab63fa","#FFA15A","#19d3f3","#FF6692","#B6E880","#FF97FF","#FECB52"],"font":{"color":"#2a3f5f"},"hovermode":"closest","hoverlabel":{"align":"left"},"paper_bgcolor":"white","plot_bgcolor":"#E5ECF6","polar":{"bgcolor":"#E5ECF6","angularaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"radialaxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"ternary":{"bgcolor":"#E5ECF6","aaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"baxis":{"gridcolor":"white","linecolor":"white","ticks":""},"caxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"coloraxis":{"colorbar":{"outlinewidth":0,"ticks":""}},"colorscale":{"sequential":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"sequentialminus":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"diverging":[[0,"#8e0152"],[0.1,"#c51b7d"],[0.2,"#de77ae"],[0.3,"#f1b6da"],[0.4,"#fde0ef"],[0.5,"#f7f7f7"],[0.6,"#e6f5d0"],[0.7,"#b8e186"],[0.8,"#7fbc41"],[0.9,"#4d9221"],[1,"#276419"]]},"xaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"yaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"scene":{"xaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"yaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"zaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2}},"shapedefaults":{"line":{"color":"#2a3f5f"}},"annotationdefaults":{"arrowcolor":"#2a3f5f","arrowhead":0,"arrowwidth":1},"geo":{"bgcolor":"white","landcolor":"#E5ECF6","subunitcolor":"white","showland":true,"showlakes":true,"lakecolor":"white"},"title":{"x":0.05}}},"shapes":[{"line":{"color":"#8a8f9c","dash":"dot"},"type":"line","x0":0,"x1":1,"xref":"x domain","y0":0.5,"y1":0.5,"yref":"y"}],"yaxis":{"tickformat":".0%","range":[0.3,0.9],"gridcolor":"rgba(125,132,150,.18)","zerolinecolor":"rgba(125,132,150,.3)"},"margin":{"l":48,"r":16,"t":28,"b":40},"font":{"family":"Inter, system-ui, sans-serif","size":12,"color":"#7d8496"},"legend":{"orientation":"h","y":1.12,"x":0},"height":320,"paper_bgcolor":"rgba(0,0,0,0)","plot_bgcolor":"rgba(0,0,0,0)","xaxis":{"gridcolor":"rgba(125,132,150,.18)","zerolinecolor":"rgba(125,132,150,.3)"}},                        {"displayModeBar": false, "responsive": true}                    )                };            </script>        </div>
+<h3>Most recent graded games</h3><table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Date</th>
+      <th>Matchup</th>
+      <th>Score</th>
+      <th>Home win prob</th>
+      <th>Pick</th>
+      <th>Winner</th>
+      <th>Hit</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Dec 13</td>
+      <td>NO @ SAC</td>
+      <td>122-110</td>
+      <td>44.5%</td>
+      <td>NO</td>
+      <td>NO</td>
+      <td>Yes</td>
+    </tr>
+    <tr>
+      <td>Dec 13</td>
+      <td>LAC @ SA</td>
+      <td>106-111</td>
+      <td>87.5%</td>
+      <td>SA</td>
+      <td>SA</td>
+      <td>Yes</td>
+    </tr>
+    <tr>
+      <td>Dec 13</td>
+      <td>HOU @ CHI</td>
+      <td>107-115</td>
+      <td>22.5%</td>
+      <td>HOU</td>
+      <td>CHI</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>Dec 13</td>
+      <td>DET @ IND</td>
+      <td>108-122</td>
+      <td>32.6%</td>
+      <td>DET</td>
+      <td>IND</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>Dec 13</td>
+      <td>TOR @ OKC</td>
+      <td>110-116</td>
+      <td>61.7%</td>
+      <td>OKC</td>
+      <td>OKC</td>
+      <td>Yes</td>
+    </tr>
+    <tr>
+      <td>Dec 13</td>
+      <td>BOS @ BKN</td>
+      <td>115-105</td>
+      <td>20.0%</td>
+      <td>BOS</td>
+      <td>BOS</td>
+      <td>Yes</td>
+    </tr>
+    <tr>
+      <td>Dec 12</td>
+      <td>ATL @ POR</td>
+      <td>121-114</td>
+      <td>53.8%</td>
+      <td>POR</td>
+      <td>ATL</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>Dec 12</td>
+      <td>DEN @ UTAH</td>
+      <td>137-123</td>
+      <td>43.1%</td>
+      <td>DEN</td>
+      <td>DEN</td>
+      <td>Yes</td>
+    </tr>
+    <tr>
+      <td>Dec 12</td>
+      <td>MIN @ PHX</td>
+      <td>131-119</td>
+      <td>32.4%</td>
+      <td>MIN</td>
+      <td>MIN</td>
+      <td>Yes</td>
+    </tr>
+    <tr>
+      <td>Dec 12</td>
+      <td>NY @ MIA</td>
+      <td>98-104</td>
+      <td>53.4%</td>
+      <td>MIA</td>
+      <td>MIA</td>
+      <td>Yes</td>
+    </tr>
+    <tr>
+      <td>Dec 12</td>
+      <td>GS @ CLE</td>
+      <td>116-106</td>
+      <td>51.9%</td>
+      <td>CLE</td>
+      <td>GS</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>Dec 12</td>
+      <td>ORL @ PHI</td>
+      <td>118-100</td>
+      <td>59.3%</td>
+      <td>PHI</td>
+      <td>ORL</td>
+      <td>No</td>
+    </tr>
+  </tbody>
+</table>
+<h3>Live log (timestamped before tip-off)</h3>
+<p class="cap">From Dec 14, 2026 on, every pregame prediction is appended to an append-only file
+before tip-off and graded once the game is final. 13 logged, none graded yet.</p>
+<table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Tip-off (ET)</th>
+      <th>Matchup</th>
+      <th>Home win prob</th>
+      <th>Pick</th>
+      <th>Logged (ET)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Mon Dec 14, 7:00 PM</td>
+      <td>TOR @ CHA</td>
+      <td>46.4%</td>
+      <td>TOR</td>
+      <td>Dec 14, 5:33 PM</td>
+    </tr>
+    <tr>
+      <td>Mon Dec 14, 7:00 PM</td>
+      <td>BKN @ DET</td>
+      <td>79.4%</td>
+      <td>DET</td>
+      <td>Dec 14, 5:33 PM</td>
+    </tr>
+    <tr>
+      <td>Mon Dec 14, 7:00 PM</td>
+      <td>PHI @ ORL</td>
+      <td>58.6%</td>
+      <td>ORL</td>
+      <td>Dec 14, 5:33 PM</td>
+    </tr>
+    <tr>
+      <td>Mon Dec 14, 7:30 PM</td>
+      <td>WSH @ BOS</td>
+      <td>84.2%</td>
+      <td>BOS</td>
+      <td>Dec 14, 5:33 PM</td>
+    </tr>
+    <tr>
+      <td>Mon Dec 14, 8:00 PM</td>
+      <td>MIA @ CHI</td>
+      <td>27.4%</td>
+      <td>MIA</td>
+      <td>Dec 14, 5:33 PM</td>
+    </tr>
+    <tr>
+      <td>Mon Dec 14, 8:00 PM</td>
+      <td>MIL @ DAL</td>
+      <td>78.5%</td>
+      <td>DAL</td>
+      <td>Dec 14, 5:33 PM</td>
+    </tr>
+    <tr>
+      <td>Mon Dec 14, 8:00 PM</td>
+      <td>GS @ MEM</td>
+      <td>64.5%</td>
+      <td>MEM</td>
+      <td>Dec 14, 5:33 PM</td>
+    </tr>
+    <tr>
+      <td>Mon Dec 14, 8:30 PM</td>
+      <td>NY @ HOU</td>
+      <td>58.5%</td>
+      <td>HOU</td>
+      <td>Dec 14, 5:33 PM</td>
+    </tr>
+    <tr>
+      <td>Mon Dec 14, 9:00 PM</td>
+      <td>ATL @ PHX</td>
+      <td>38.7%</td>
+      <td>ATL</td>
+      <td>Dec 14, 5:33 PM</td>
+    </tr>
+    <tr>
+      <td>Mon Dec 14, 9:00 PM</td>
+      <td>MIN @ UTAH</td>
+      <td>22.3%</td>
+      <td>MIN</td>
+      <td>Dec 14, 5:33 PM</td>
+    </tr>
+    <tr>
+      <td>Mon Dec 14, 10:00 PM</td>
+      <td>NO @ LAL</td>
+      <td>85.2%</td>
+      <td>LAL</td>
+      <td>Dec 14, 5:33 PM</td>
+    </tr>
+    <tr>
+      <td>Tue Dec 15, 8:00 PM</td>
+      <td>SA @ CLE</td>
+      <td>23.1%</td>
+      <td>SA</td>
+      <td>Dec 14, 5:33 PM</td>
+    </tr>
+    <tr>
+      <td>Tue Dec 15, 11:00 PM</td>
+      <td>DEN @ POR</td>
+      <td>61.5%</td>
+      <td>POR</td>
+      <td>Dec 14, 5:33 PM</td>
+    </tr>
+  </tbody>
+</table></section><section id="playoffs"><h2>Playoff picture</h2><p class="sub">2026-27 standings and 10,000 simulated seasons</p>
+<p class="cap">Standings exclude the NBA Cup final, which doesn't count. Odds come from 10,000
+simulated rest-of-seasons using the win-probability model, with team-strength uncertainty in each
+run and a simulated play-in (seeds 7-10). Tiebreaks are random, a stated simplification.</p>
+<h3>Standings</h3><div class="two"><h4>East</h4><table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>#</th>
+      <th>Team</th>
+      <th>W</th>
+      <th>L</th>
+      <th>Pct</th>
+      <th>GB</th>
+      <th>Point diff / game</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1</td>
+      <td>Philadelphia 76ers</td>
+      <td>18</td>
+      <td>8</td>
+      <td>0.692</td>
+      <td>0.0</td>
+      <td>+0.2</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>Boston Celtics</td>
+      <td>17</td>
+      <td>8</td>
+      <td>0.680</td>
+      <td>0.5</td>
+      <td>+8.6</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>Miami Heat</td>
+      <td>16</td>
+      <td>8</td>
+      <td>0.667</td>
+      <td>1.0</td>
+      <td>+2.4</td>
+    </tr>
+    <tr>
+      <td>4</td>
+      <td>Detroit Pistons</td>
+      <td>15</td>
+      <td>9</td>
+      <td>0.625</td>
+      <td>2.0</td>
+      <td>+4.7</td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td>Atlanta Hawks</td>
+      <td>15</td>
+      <td>9</td>
+      <td>0.625</td>
+      <td>2.0</td>
+      <td>+2.8</td>
+    </tr>
+    <tr>
+      <td>6</td>
+      <td>Orlando Magic</td>
+      <td>12</td>
+      <td>11</td>
+      <td>0.522</td>
+      <td>4.5</td>
+      <td>-0.8</td>
+    </tr>
+    <tr>
+      <td>7</td>
+      <td>New York Knicks</td>
+      <td>13</td>
+      <td>12</td>
+      <td>0.520</td>
+      <td>4.5</td>
+      <td>+3.0</td>
+    </tr>
+    <tr>
+      <td>8</td>
+      <td>Toronto Raptors</td>
+      <td>10</td>
+      <td>14</td>
+      <td>0.417</td>
+      <td>7.0</td>
+      <td>+1.2</td>
+    </tr>
+    <tr>
+      <td>9</td>
+      <td>Chicago Bulls</td>
+      <td>10</td>
+      <td>14</td>
+      <td>0.417</td>
+      <td>7.0</td>
+      <td>-5.4</td>
+    </tr>
+    <tr>
+      <td>10</td>
+      <td>Indiana Pacers</td>
+      <td>10</td>
+      <td>15</td>
+      <td>0.400</td>
+      <td>7.5</td>
+      <td>-0.8</td>
+    </tr>
+    <tr>
+      <td>11</td>
+      <td>Cleveland Cavaliers</td>
+      <td>10</td>
+      <td>15</td>
+      <td>0.400</td>
+      <td>7.5</td>
+      <td>-3.0</td>
+    </tr>
+    <tr>
+      <td>12</td>
+      <td>Washington Wizards</td>
+      <td>9</td>
+      <td>16</td>
+      <td>0.360</td>
+      <td>8.5</td>
+      <td>-6.0</td>
+    </tr>
+    <tr>
+      <td>13</td>
+      <td>Brooklyn Nets</td>
+      <td>8</td>
+      <td>16</td>
+      <td>0.333</td>
+      <td>9.0</td>
+      <td>-5.8</td>
+    </tr>
+    <tr>
+      <td>14</td>
+      <td>Charlotte Hornets</td>
+      <td>6</td>
+      <td>17</td>
+      <td>0.261</td>
+      <td>10.5</td>
+      <td>-7.5</td>
+    </tr>
+    <tr>
+      <td>15</td>
+      <td>Milwaukee Bucks</td>
+      <td>5</td>
+      <td>21</td>
+      <td>0.192</td>
+      <td>13.0</td>
+      <td>-10.5</td>
+    </tr>
+  </tbody>
+</table><h4>West</h4><table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>#</th>
+      <th>Team</th>
+      <th>W</th>
+      <th>L</th>
+      <th>Pct</th>
+      <th>GB</th>
+      <th>Point diff / game</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1</td>
+      <td>San Antonio Spurs</td>
+      <td>21</td>
+      <td>5</td>
+      <td>0.808</td>
+      <td>0.0</td>
+      <td>+10.5</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>Houston Rockets</td>
+      <td>19</td>
+      <td>6</td>
+      <td>0.760</td>
+      <td>1.5</td>
+      <td>+8.8</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>Los Angeles Lakers</td>
+      <td>18</td>
+      <td>6</td>
+      <td>0.750</td>
+      <td>2.0</td>
+      <td>+5.4</td>
+    </tr>
+    <tr>
+      <td>4</td>
+      <td>Minnesota Timberwolves</td>
+      <td>19</td>
+      <td>7</td>
+      <td>0.731</td>
+      <td>2.0</td>
+      <td>+8.9</td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td>Memphis Grizzlies</td>
+      <td>17</td>
+      <td>9</td>
+      <td>0.654</td>
+      <td>4.0</td>
+      <td>+7.3</td>
+    </tr>
+    <tr>
+      <td>6</td>
+      <td>Portland Trail Blazers</td>
+      <td>15</td>
+      <td>10</td>
+      <td>0.600</td>
+      <td>5.5</td>
+      <td>+3.4</td>
+    </tr>
+    <tr>
+      <td>7</td>
+      <td>Golden State Warriors</td>
+      <td>14</td>
+      <td>10</td>
+      <td>0.583</td>
+      <td>6.0</td>
+      <td>+0.7</td>
+    </tr>
+    <tr>
+      <td>8</td>
+      <td>Dallas Mavericks</td>
+      <td>13</td>
+      <td>10</td>
+      <td>0.565</td>
+      <td>6.5</td>
+      <td>+0.7</td>
+    </tr>
+    <tr>
+      <td>9</td>
+      <td>Denver Nuggets</td>
+      <td>13</td>
+      <td>10</td>
+      <td>0.565</td>
+      <td>6.5</td>
+      <td>-0.8</td>
+    </tr>
+    <tr>
+      <td>10</td>
+      <td>Oklahoma City Thunder</td>
+      <td>13</td>
+      <td>12</td>
+      <td>0.520</td>
+      <td>7.5</td>
+      <td>+2.5</td>
+    </tr>
+    <tr>
+      <td>11</td>
+      <td>Phoenix Suns</td>
+      <td>10</td>
+      <td>14</td>
+      <td>0.417</td>
+      <td>10.0</td>
+      <td>-2.9</td>
+    </tr>
+    <tr>
+      <td>12</td>
+      <td>New Orleans Pelicans</td>
+      <td>8</td>
+      <td>18</td>
+      <td>0.308</td>
+      <td>13.0</td>
+      <td>-5.6</td>
+    </tr>
+    <tr>
+      <td>13</td>
+      <td>Utah Jazz</td>
+      <td>7</td>
+      <td>19</td>
+      <td>0.269</td>
+      <td>14.0</td>
+      <td>-5.4</td>
+    </tr>
+    <tr>
+      <td>14</td>
+      <td>LA Clippers</td>
+      <td>5</td>
+      <td>19</td>
+      <td>0.208</td>
+      <td>15.0</td>
+      <td>-5.9</td>
+    </tr>
+    <tr>
+      <td>15</td>
+      <td>Sacramento Kings</td>
+      <td>3</td>
+      <td>21</td>
+      <td>0.125</td>
+      <td>17.0</td>
+      <td>-12.3</td>
+    </tr>
+  </tbody>
+</table></div>
+<h3>Simulated odds</h3><h4>East</h4><table class='tbl odds'><thead><tr><th>Team</th><th>Record</th><th>Projected wins (80%)</th><th>#1 seed</th><th>Top 6</th><th>Play-in</th><th>Make playoffs</th><th>Lottery</th></tr></thead><tbody><tr><td>Boston Celtics</td><td>17-8</td><td>58.1 <span class='muted'>(53-63)</span></td><td><div class="pbar"><span style="width:72.2%"></span><em>72.2%</em></div></td><td><div class="pbar"><span style="width:99.9%"></span><em>99.9%</em></div></td><td><div class="pbar"><span style="width:0.1%"></span><em>0.1%</em></div></td><td><div class="pbar"><span style="width:100.0%"></span><em>100.0%</em></div></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td></tr><tr><td>Detroit Pistons</td><td>15-9</td><td>52.2 <span class='muted'>(47-58)</span></td><td><div class="pbar"><span style="width:11.9%"></span><em>11.9%</em></div></td><td><div class="pbar"><span style="width:96.2%"></span><em>96.2%</em></div></td><td><div class="pbar"><span style="width:3.8%"></span><em>3.8%</em></div></td><td><div class="pbar"><span style="width:99.6%"></span><em>99.6%</em></div></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td></tr><tr><td>Miami Heat</td><td>16-8</td><td>51.0 <span class='muted'>(45-57)</span></td><td><div class="pbar"><span style="width:8.1%"></span><em>8.1%</em></div></td><td><div class="pbar"><span style="width:93.5%"></span><em>93.5%</em></div></td><td><div class="pbar"><span style="width:6.5%"></span><em>6.5%</em></div></td><td><div class="pbar"><span style="width:99.4%"></span><em>99.4%</em></div></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td></tr><tr><td>Atlanta Hawks</td><td>15-9</td><td>49.8 <span class='muted'>(44-55)</span></td><td><div class="pbar"><span style="width:5.0%"></span><em>5.0%</em></div></td><td><div class="pbar"><span style="width:89.4%"></span><em>89.4%</em></div></td><td><div class="pbar"><span style="width:10.6%"></span><em>10.6%</em></div></td><td><div class="pbar"><span style="width:98.5%"></span><em>98.5%</em></div></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td></tr><tr><td>New York Knicks</td><td>13-12</td><td>47.1 <span class='muted'>(42-53)</span></td><td><div class="pbar"><span style="width:1.3%"></span><em>1.3%</em></div></td><td><div class="pbar"><span style="width:76.7%"></span><em>76.7%</em></div></td><td><div class="pbar"><span style="width:23.2%"></span><em>23.2%</em></div></td><td><div class="pbar"><span style="width:96.9%"></span><em>96.9%</em></div></td><td><div class="pbar"><span style="width:0.1%"></span><em>0.1%</em></div></td></tr><tr><td>Philadelphia 76ers</td><td>18-8</td><td>46.5 <span class='muted'>(41-52)</span></td><td><div class="pbar"><span style="width:1.2%"></span><em>1.2%</em></div></td><td><div class="pbar"><span style="width:70.8%"></span><em>70.8%</em></div></td><td><div class="pbar"><span style="width:29.0%"></span><em>29.0%</em></div></td><td><div class="pbar"><span style="width:93.6%"></span><em>93.6%</em></div></td><td><div class="pbar"><span style="width:0.2%"></span><em>0.2%</em></div></td></tr><tr><td>Orlando Magic</td><td>12-11</td><td>44.0 <span class='muted'>(38-50)</span></td><td><div class="pbar"><span style="width:0.2%"></span><em>0.2%</em></div></td><td><div class="pbar"><span style="width:47.6%"></span><em>47.6%</em></div></td><td><div class="pbar"><span style="width:50.9%"></span><em>50.9%</em></div></td><td><div class="pbar"><span style="width:87.2%"></span><em>87.2%</em></div></td><td><div class="pbar"><span style="width:1.4%"></span><em>1.4%</em></div></td></tr><tr><td>Toronto Raptors</td><td>10-14</td><td>40.4 <span class='muted'>(35-46)</span></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:19.3%"></span><em>19.3%</em></div></td><td><div class="pbar"><span style="width:74.2%"></span><em>74.2%</em></div></td><td><div class="pbar"><span style="width:65.0%"></span><em>65.0%</em></div></td><td><div class="pbar"><span style="width:6.5%"></span><em>6.5%</em></div></td></tr><tr><td>Indiana Pacers</td><td>10-15</td><td>36.8 <span class='muted'>(31-42)</span></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:4.7%"></span><em>4.7%</em></div></td><td><div class="pbar"><span style="width:74.8%"></span><em>74.8%</em></div></td><td><div class="pbar"><span style="width:30.4%"></span><em>30.4%</em></div></td><td><div class="pbar"><span style="width:20.5%"></span><em>20.5%</em></div></td></tr><tr><td>Cleveland Cavaliers</td><td>10-15</td><td>33.8 <span class='muted'>(28-39)</span></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:1.0%"></span><em>1.0%</em></div></td><td><div class="pbar"><span style="width:52.4%"></span><em>52.4%</em></div></td><td><div class="pbar"><span style="width:15.7%"></span><em>15.7%</em></div></td><td><div class="pbar"><span style="width:46.6%"></span><em>46.6%</em></div></td></tr><tr><td>Chicago Bulls</td><td>10-14</td><td>32.9 <span class='muted'>(27-38)</span></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:0.7%"></span><em>0.7%</em></div></td><td><div class="pbar"><span style="width:43.3%"></span><em>43.3%</em></div></td><td><div class="pbar"><span style="width:9.4%"></span><em>9.4%</em></div></td><td><div class="pbar"><span style="width:56.0%"></span><em>56.0%</em></div></td></tr><tr><td>Brooklyn Nets</td><td>8-16</td><td>28.8 <span class='muted'>(23-34)</span></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:13.1%"></span><em>13.1%</em></div></td><td><div class="pbar"><span style="width:1.8%"></span><em>1.8%</em></div></td><td><div class="pbar"><span style="width:86.9%"></span><em>86.9%</em></div></td></tr><tr><td>Charlotte Hornets</td><td>6-17</td><td>27.8 <span class='muted'>(22-33)</span></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:0.1%"></span><em>0.1%</em></div></td><td><div class="pbar"><span style="width:9.6%"></span><em>9.6%</em></div></td><td><div class="pbar"><span style="width:1.7%"></span><em>1.7%</em></div></td><td><div class="pbar"><span style="width:90.3%"></span><em>90.3%</em></div></td></tr><tr><td>Washington Wizards</td><td>9-16</td><td>27.7 <span class='muted'>(23-33)</span></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:0.1%"></span><em>0.1%</em></div></td><td><div class="pbar"><span style="width:7.9%"></span><em>7.9%</em></div></td><td><div class="pbar"><span style="width:0.7%"></span><em>0.7%</em></div></td><td><div class="pbar"><span style="width:92.0%"></span><em>92.0%</em></div></td></tr><tr><td>Milwaukee Bucks</td><td>5-21</td><td>22.3 <span class='muted'>(17-27)</span></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:0.6%"></span><em>0.6%</em></div></td><td><div class="pbar"><span style="width:0.1%"></span><em>0.1%</em></div></td><td><div class="pbar"><span style="width:99.4%"></span><em>99.4%</em></div></td></tr></tbody></table><h4>West</h4><table class='tbl odds'><thead><tr><th>Team</th><th>Record</th><th>Projected wins (80%)</th><th>#1 seed</th><th>Top 6</th><th>Play-in</th><th>Make playoffs</th><th>Lottery</th></tr></thead><tbody><tr><td>San Antonio Spurs</td><td>21-5</td><td>61.5 <span class='muted'>(57-66)</span></td><td><div class="pbar"><span style="width:60.1%"></span><em>60.1%</em></div></td><td><div class="pbar"><span style="width:100.0%"></span><em>100.0%</em></div></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:100.0%"></span><em>100.0%</em></div></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td></tr><tr><td>Houston Rockets</td><td>19-6</td><td>58.2 <span class='muted'>(53-63)</span></td><td><div class="pbar"><span style="width:22.7%"></span><em>22.7%</em></div></td><td><div class="pbar"><span style="width:99.6%"></span><em>99.6%</em></div></td><td><div class="pbar"><span style="width:0.4%"></span><em>0.4%</em></div></td><td><div class="pbar"><span style="width:100.0%"></span><em>100.0%</em></div></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td></tr><tr><td>Minnesota Timberwolves</td><td>19-7</td><td>56.5 <span class='muted'>(51-62)</span></td><td><div class="pbar"><span style="width:12.8%"></span><em>12.8%</em></div></td><td><div class="pbar"><span style="width:98.6%"></span><em>98.6%</em></div></td><td><div class="pbar"><span style="width:1.4%"></span><em>1.4%</em></div></td><td><div class="pbar"><span style="width:99.8%"></span><em>99.8%</em></div></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td></tr><tr><td>Los Angeles Lakers</td><td>18-6</td><td>53.6 <span class='muted'>(48-59)</span></td><td><div class="pbar"><span style="width:3.9%"></span><em>3.9%</em></div></td><td><div class="pbar"><span style="width:94.0%"></span><em>94.0%</em></div></td><td><div class="pbar"><span style="width:6.0%"></span><em>6.0%</em></div></td><td><div class="pbar"><span style="width:98.8%"></span><em>98.8%</em></div></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td></tr><tr><td>Memphis Grizzlies</td><td>17-9</td><td>48.3 <span class='muted'>(43-54)</span></td><td><div class="pbar"><span style="width:0.3%"></span><em>0.3%</em></div></td><td><div class="pbar"><span style="width:66.0%"></span><em>66.0%</em></div></td><td><div class="pbar"><span style="width:33.4%"></span><em>33.4%</em></div></td><td><div class="pbar"><span style="width:87.7%"></span><em>87.7%</em></div></td><td><div class="pbar"><span style="width:0.6%"></span><em>0.6%</em></div></td></tr><tr><td>Portland Trail Blazers</td><td>15-10</td><td>46.5 <span class='muted'>(41-52)</span></td><td><div class="pbar"><span style="width:0.1%"></span><em>0.1%</em></div></td><td><div class="pbar"><span style="width:48.7%"></span><em>48.7%</em></div></td><td><div class="pbar"><span style="width:50.0%"></span><em>50.0%</em></div></td><td><div class="pbar"><span style="width:80.6%"></span><em>80.6%</em></div></td><td><div class="pbar"><span style="width:1.3%"></span><em>1.3%</em></div></td></tr><tr><td>Oklahoma City Thunder</td><td>13-12</td><td>45.5 <span class='muted'>(40-51)</span></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:39.4%"></span><em>39.4%</em></div></td><td><div class="pbar"><span style="width:58.2%"></span><em>58.2%</em></div></td><td><div class="pbar"><span style="width:77.3%"></span><em>77.3%</em></div></td><td><div class="pbar"><span style="width:2.4%"></span><em>2.4%</em></div></td></tr><tr><td>Golden State Warriors</td><td>14-10</td><td>42.8 <span class='muted'>(37-49)</span></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:18.8%"></span><em>18.8%</em></div></td><td><div class="pbar"><span style="width:73.7%"></span><em>73.7%</em></div></td><td><div class="pbar"><span style="width:50.5%"></span><em>50.5%</em></div></td><td><div class="pbar"><span style="width:7.6%"></span><em>7.6%</em></div></td></tr><tr><td>Dallas Mavericks</td><td>13-10</td><td>42.6 <span class='muted'>(37-48)</span></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:18.6%"></span><em>18.6%</em></div></td><td><div class="pbar"><span style="width:72.9%"></span><em>72.9%</em></div></td><td><div class="pbar"><span style="width:49.8%"></span><em>49.8%</em></div></td><td><div class="pbar"><span style="width:8.5%"></span><em>8.5%</em></div></td></tr><tr><td>Denver Nuggets</td><td>13-10</td><td>42.2 <span class='muted'>(36-48)</span></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:15.8%"></span><em>15.8%</em></div></td><td><div class="pbar"><span style="width:74.8%"></span><em>74.8%</em></div></td><td><div class="pbar"><span style="width:49.5%"></span><em>49.5%</em></div></td><td><div class="pbar"><span style="width:9.4%"></span><em>9.4%</em></div></td></tr><tr><td>Phoenix Suns</td><td>10-14</td><td>34.8 <span class='muted'>(29-40)</span></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:0.6%"></span><em>0.6%</em></div></td><td><div class="pbar"><span style="width:25.5%"></span><em>25.5%</em></div></td><td><div class="pbar"><span style="width:5.6%"></span><em>5.6%</em></div></td><td><div class="pbar"><span style="width:74.0%"></span><em>74.0%</em></div></td></tr><tr><td>LA Clippers</td><td>5-19</td><td>27.2 <span class='muted'>(22-33)</span></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:1.5%"></span><em>1.5%</em></div></td><td><div class="pbar"><span style="width:0.2%"></span><em>0.2%</em></div></td><td><div class="pbar"><span style="width:98.5%"></span><em>98.5%</em></div></td></tr><tr><td>Utah Jazz</td><td>7-19</td><td>27.5 <span class='muted'>(22-33)</span></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:1.4%"></span><em>1.4%</em></div></td><td><div class="pbar"><span style="width:0.1%"></span><em>0.1%</em></div></td><td><div class="pbar"><span style="width:98.6%"></span><em>98.6%</em></div></td></tr><tr><td>New Orleans Pelicans</td><td>8-18</td><td>26.4 <span class='muted'>(21-32)</span></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:0.8%"></span><em>0.8%</em></div></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:99.2%"></span><em>99.2%</em></div></td></tr><tr><td>Sacramento Kings</td><td>3-21</td><td>17.0 <span class='muted'>(12-22)</span></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:0.0%"></span><em>0.0%</em></div></td><td><div class="pbar"><span style="width:100.0%"></span><em>100.0%</em></div></td></tr></tbody></table>
+<h3>Seed distribution</h3><div class="two"><div style="height:440px; width:100%;">                            <div id="3eb46350-fde9-4a9f-93ff-cdfa4a728b82" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("3eb46350-fde9-4a9f-93ff-cdfa4a728b82")) {                    Plotly.newPlot(                        "3eb46350-fde9-4a9f-93ff-cdfa4a728b82",                        [{"colorscale":[[0,"rgba(18,64,224,0.02)"],[1,"#1240e0"]],"hovertemplate":"%{y} seed %{x}: %{z:.1%}\u003cextra\u003e\u003c\u002fextra\u003e","showscale":false,"text":[["","","","","","","","","","","1%","4%","9%","20%","65%"],["","","","","","","","","2%","5%","11%","19%","24%","26%","12%"],["","","","","","","","1%","3%","6%","11%","19%","24%","25%","12%"],["","","","","","","","1%","3%","8%","14%","22%","23%","20%","8%"],["","","","","","","2%","6%","14%","22%","23%","16%","10%","5%","1%"],["","","","","","1%","3%","8%","17%","25%","22%","13%","7%","3%","1%"],["","","","","1%","3%","8%","18%","29%","20%","12%","6%","2%","1%",""],["","","1%","2%","5%","10%","18%","29%","18%","9%","4%","2%","1%","",""],["","2%","5%","8%","13%","20%","24%","17%","7%","3%","1%","","","",""],["1%","5%","10%","14%","19%","21%","17%","9%","3%","1%","","","","",""],["1%","6%","12%","17%","21%","19%","14%","7%","2%","","","","","",""],["5%","16%","20%","21%","17%","11%","7%","3%","1%","","","","","",""],["8%","22%","23%","19%","13%","8%","4%","2%","","","","","","",""],["12%","30%","23%","15%","9%","6%","3%","1%","","","","","","",""],["72%","18%","7%","3%","1%","","","","","","","","","",""]],"texttemplate":"%{text}","x":["1","2","3","4","5","6","7","8","9","10","11","12","13","14","15"],"y":["MIL","WSH","CHA","BKN","CHI","CLE","IND","TOR","ORL","PHI","NY","ATL","MIA","DET","BOS"],"z":{"dtype":"f8","bdata":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABhMlUwKqkzP5LLf0i\u002ffU0\u002fVcGopE5Acz\u002fmP6Tfvg6MPxZqTfOOU6Q\u002fkQ96Nqs+tz9nRGlv8IXJPzeJQWDl0OQ\u002fAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPyp8dJNYkA\u002fLUMc6+I2Oj9uowG8BRJ0P8uhRbbz\u002fZQ\u002fEHo2qz5Xqz8UP8bctYS8P78OnDOitMc\u002f5x2n6Eguzz+coiO5\u002fIfQP+cdp+hILr8\u002fAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGEyVTAqqUM\u002fYTJVMCqpUz\u002fFjzF3LSF\u002fP921hHzQs5k\u002fWDm0yHa+rz\u002fAWyBB8WO8P78OnDOitMc\u002fIR\u002f0bFZ9zj\u002f1udqK\u002fWXPP0dy+Q\u002fpt78\u002fAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC1DHOviNjo\u002fexSuR+F6ZD9N845TdCSHP9\u002fgC5OpgqE\u002fgy9MpgpGtT\u002fVCWgibHjCPyuHFtnO98s\u002fyXa+nxovzT\u002fOGVHaG3zJP5Axdy0hH7Q\u002fAAAAAAAAAAAAAAAAAAAAAC1DHOviNho\u002fx7q4jQbwRj9fB84ZUdpbPy9uowG8BXI\u002fwhcmUwWjkj\u002fJdr6fGi+tP3BfB84ZUcI\u002fDk+vlGWIyz\u002fzH9JvXwfOP0aU9gZfmMQ\u002fswxxrIvbuD990LNZ9bmqPzLmriXkg44\u002fAAAAAAAAAAAAAAAAAAAAAGEyVTAqqTM\u002fYTJVMCqpQz+U9gZfmExVP9IA3gIJin8\u002fDJOpglFJnT+Y3ZOHhVqzP15LyAc9m8U\u002fbqMBvAUS0D8OT6+UZYjLPyZTBaOSOsE\u002fi2zn+6nxsj\u002f0\u002fdR46SahPy9uowG8BYI\u002fAAAAAAAAAAAtQxzr4jYqP8e6uI0G8EY\u002fexSuR+F6ZD80ETY8vVKGP23F\u002frJ78qA\u002fRPrt68A5sz+4HoXrUbjGPzeJQWDl0NI\u002fduCcEaW9yT\u002fV52or9pe9P\u002fKwUGuad6w\u002f\u002fmX35GGhlj+IhVrTvOOEP8e6uI0G8FY\u002fYTJVMCqpMz\u002fHuriNBvBmP2EyVTAqqYM\u002f4JwRpb3Blz+jI7n8h\u002fSrPz0K16NwPbo\u002fjLlrCfmgxz+oV8oyxLHSP+2ePCzUmsY\u002f7Z48LNSatj8wTKYKRiWlP9\u002fgC5OpgpE\u002fiIVa07zjdD+Sy39Iv31dPy1DHOviNho\u002fexSuR+F6ZD8rhxbZzveTP1pkO99Pjac\u002fK4cW2c73sz8VjErqBDTBP8GopE5AE8k\u002fx7q4jQbwzj+lvcEXJlPFP99PjZduErM\u002fiUFg5dAimz+u2F92Tx6GP2EyVTAqqWM\u002f\u002fKnx0k1iUD8tQxzr4jYqPwAAAAAAAAAAB\u002fAWSFD8iD+FfNCzWfWpPzlFR3L5D7k\u002fO99PjZduwj\u002fpt68D54zIP86I0t7gC8s\u002foWez6nO1xT8GEhQ\u002fxty1P0I+6Nms+pw\u002fXwfOGVHaez\u002fHuriNBvBWP\u002fyp8dJNYkA\u002fLUMc6+I2Gj8AAAAAAAAAAAAAAAAAAAAARiV1ApoIiz+C4seYu5awP23n+6nx0r0\u002fwcqhRbbzxT8HX5hMFYzKP4C3QILix8g\u002f24r9ZffkwT9YqDXNO06xP0Rpb\u002fCFyZQ\u002fIv32deCccT\u002fHuriNBvBGP2EyVTAqqTM\u002fAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANe84RUdyqT\u002fek4eFWtPEP0oMAiuHFsk\u002f9pfdk4eFyj+2hHzQs1nFPwN4CyQofrw\u002foBov3SQGsT8ldQKaCBueP49TdCSX\u002f4A\u002f\u002fKnx0k1iYD8tQxzr4jYaPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARGlv8IXJtD9qTfOOU3TMP+SDns2qz80\u002fcRsN4C2QyD\u002fY8PRKWYbAP\u002fkx5q4l5LM\u002fCtejcD0Kpz\u002fSAN4CCYqPP6yt2F92T24\u002fLUMc6+I2Sj8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVHQkl\u002f+Qvj92Tx4Wak3TP+JYF7fRAM4\u002fT0ATYcPTwz80gLdAguK3P8HKoUW2860\u002fwOyePCzUmj\u002fCFyZTBaOCP18HzhlR2ls\u002fLUMc6+I2Sj8tQxzr4jYaPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASgwCK4cW5z+I9NvXgXPGPwkbnl4py7A\u002f6SYxCKwcmj+oNc07TtGBP3sUrkfhemQ\u002fYTJVMCqpQz8tQxzr4jYqPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","shape":"15, 15"},"type":"heatmap"}],                        {"template":{"data":{"histogram2dcontour":[{"type":"histogram2dcontour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"choropleth":[{"type":"choropleth","colorbar":{"outlinewidth":0,"ticks":""}}],"histogram2d":[{"type":"histogram2d","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"heatmap":[{"type":"heatmap","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"contourcarpet":[{"type":"contourcarpet","colorbar":{"outlinewidth":0,"ticks":""}}],"contour":[{"type":"contour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"surface":[{"type":"surface","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"mesh3d":[{"type":"mesh3d","colorbar":{"outlinewidth":0,"ticks":""}}],"scatter":[{"fillpattern":{"fillmode":"overlay","size":10,"solidity":0.2},"type":"scatter"}],"parcoords":[{"type":"parcoords","line":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolargl":[{"type":"scatterpolargl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"bar":[{"error_x":{"color":"#2a3f5f"},"error_y":{"color":"#2a3f5f"},"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"bar"}],"scattergeo":[{"type":"scattergeo","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolar":[{"type":"scatterpolar","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"histogram":[{"marker":{"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"histogram"}],"scattergl":[{"type":"scattergl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatter3d":[{"type":"scatter3d","line":{"colorbar":{"outlinewidth":0,"ticks":""}},"marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattermap":[{"type":"scattermap","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterternary":[{"type":"scatterternary","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattercarpet":[{"type":"scattercarpet","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"carpet":[{"aaxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"baxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"type":"carpet"}],"table":[{"cells":{"fill":{"color":"#EBF0F8"},"line":{"color":"white"}},"header":{"fill":{"color":"#C8D4E3"},"line":{"color":"white"}},"type":"table"}],"barpolar":[{"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"barpolar"}],"pie":[{"automargin":true,"type":"pie"}]},"layout":{"autotypenumbers":"strict","colorway":["#636efa","#EF553B","#00cc96","#ab63fa","#FFA15A","#19d3f3","#FF6692","#B6E880","#FF97FF","#FECB52"],"font":{"color":"#2a3f5f"},"hovermode":"closest","hoverlabel":{"align":"left"},"paper_bgcolor":"white","plot_bgcolor":"#E5ECF6","polar":{"bgcolor":"#E5ECF6","angularaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"radialaxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"ternary":{"bgcolor":"#E5ECF6","aaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"baxis":{"gridcolor":"white","linecolor":"white","ticks":""},"caxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"coloraxis":{"colorbar":{"outlinewidth":0,"ticks":""}},"colorscale":{"sequential":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"sequentialminus":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"diverging":[[0,"#8e0152"],[0.1,"#c51b7d"],[0.2,"#de77ae"],[0.3,"#f1b6da"],[0.4,"#fde0ef"],[0.5,"#f7f7f7"],[0.6,"#e6f5d0"],[0.7,"#b8e186"],[0.8,"#7fbc41"],[0.9,"#4d9221"],[1,"#276419"]]},"xaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"yaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"scene":{"xaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"yaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"zaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2}},"shapedefaults":{"line":{"color":"#2a3f5f"}},"annotationdefaults":{"arrowcolor":"#2a3f5f","arrowhead":0,"arrowwidth":1},"geo":{"bgcolor":"white","landcolor":"#E5ECF6","subunitcolor":"white","showland":true,"showlakes":true,"lakecolor":"white"},"title":{"x":0.05}}},"title":{"text":"East","x":0},"xaxis":{"title":{"text":"Seed"},"gridcolor":"rgba(125,132,150,.18)","zerolinecolor":"rgba(125,132,150,.3)"},"margin":{"l":48,"r":16,"t":28,"b":40},"font":{"family":"Inter, system-ui, sans-serif","size":12,"color":"#7d8496"},"legend":{"orientation":"h","y":1.12,"x":0},"height":440,"paper_bgcolor":"rgba(0,0,0,0)","plot_bgcolor":"rgba(0,0,0,0)","yaxis":{"gridcolor":"rgba(125,132,150,.18)","zerolinecolor":"rgba(125,132,150,.3)"}},                        {"displayModeBar": false, "responsive": true}                    )                };            </script>        </div><div style="height:440px; width:100%;">                            <div id="af8d027d-91d3-4f9e-b86a-78e03823854e" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("af8d027d-91d3-4f9e-b86a-78e03823854e")) {                    Plotly.newPlot(                        "af8d027d-91d3-4f9e-b86a-78e03823854e",                        [{"colorscale":[[0,"rgba(18,64,224,0.02)"],[1,"#1240e0"]],"hovertemplate":"%{y} seed %{x}: %{z:.1%}\u003cextra\u003e\u003c\u002fextra\u003e","showscale":false,"text":[["","","","","","","","","","","","","2%","7%","91%"],["","","","","","","","","","1%","5%","22%","32%","36%","3%"],["","","","","","","","","","1%","8%","28%","30%","29%","3%"],["","","","","","","","","","1%","9%","31%","30%","26%","3%"],["","","","","","","1%","3%","6%","16%","51%","15%","5%","2%",""],["","","0%","2%","5%","9%","13%","18%","22%","22%","8%","1%","","",""],["","","","2%","6%","10%","13%","18%","20%","21%","7%","1%","","",""],["","","","2%","6%","10%","15%","18%","21%","19%","7%","1%","","",""],["","","2%","6%","13%","18%","19%","16%","13%","9%","2%","","","",""],["","1%","2%","8%","17%","21%","19%","14%","10%","6%","1%","","","",""],["","2%","5%","14%","25%","20%","15%","10%","6%","3%","1%","","","",""],["4%","12%","22%","33%","16%","7%","3%","2%","1%","","","","","",""],["13%","26%","31%","19%","7%","2%","1%","","","","","","","",""],["23%","35%","25%","12%","4%","1%","","","","","","","","",""],["60%","25%","10%","4%","1%","","","","","","","","","",""]],"texttemplate":"%{text}","x":["1","2","3","4","5","6","7","8","9","10","11","12","13","14","15"],"y":["SAC","NO","LAC","UTAH","PHX","DEN","DAL","GS","OKC","POR","MEM","LAL","MIN","HOU","SA"],"z":{"dtype":"f8","bdata":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABhMlUwKqkzPy1DHOviNmo\u002fguLHmLuWkD\u002fn+6nx0k2yP4Za07zjFO0\u002fAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAtQxzr4jYaP\u002fyp8dJNYlA\u002fhlrTvOMUfT\u002f7XG3F\u002frKrPwN4CyQofsw\u002fgLdAguLH1D9ZF7fRAN7WP23F\u002frJ78qA\u002fAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALUMc6+I2Gj\u002f8qfHSTWJAP3sUrkfhemQ\u002fWmQ730+Nhz+lvcEXJlO1P3KKjuTyH9I\u002fEqW9wRcm0z8HX5hMFYzSP3UCmggbnp4\u002fAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC1DHOviNho\u002fAAAAAAAAAAD8qfHSTWJAPy9uowG8BWI\u002fTfOOU3Qkhz80ETY8vVK2P+qVsgxxrNM\u002fb4EExY8x0z\u002fD0ytlGeLQP2x4eqUsQ5w\u002fAAAAAAAAAAAAAAAAAAAAAC1DHOviNho\u002fAAAAAAAAAABhMlUwKqlTP0hQ\u002fBhz13I\u002fiIVa07zjhD\u002fpJjEIrByaPz9XW7G\u002f7K4\u002ffT81XrpJxD\u002fvycNCrWngPxzr4jYawMM\u002fB84ZUdobrD8VjErqBDSRP2EyVTAqqUM\u002fLUMc6+I2Gj\u002f8qfHSTWJAP3sUrkfhenQ\u002fuY0G8BZIkD817zhFR3KpPyNKe4MvTLY\u002fQxzr4jYawD9eukkMAivHPwfOGVHaG8w\u002fn82qz9VWzD\u002fsL7snDwu1P0hQ\u002fBhz14I\u002fFYxK6gQ0YT8tQxzr4jY6PwAAAAAAAAAALUMc6+I2Gj\u002fHuriNBvBGPyL99nXgnHE\u002fXkvIBz2blT8QWDm0yHauP\u002f5D+u3rwLk\u002fnu+nxks3wT9vgQTFjzHHPw3gLZCg+Mk\u002fFNBE2PD0yj+xUGuad5yyP1XBqKROQIM\u002fFYxK6gQ0YT9hMlUwKqkzPwAAAAAAAAAALUMc6+I2Gj8tQxzr4jZKPzvfT42XbnI\u002f9dvXgXNGlD\u002farPpcbcWuPy1DHOviNro\u002f7MA5I0p7wz9rK\u002faX3ZPHP+Olm8QgsMo\u002f2PD0SlmGyD8mUwWjkjqxP9IA3gIJin8\u002fx7q4jQbwRj8tQxzr4jYaPwAAAAAAAAAAAAAAAAAAAADgnBGlvcFnP49TdCSX\u002f5A\u002f3pOHhVrTrD+\u002ffR04Z0TBPwaBlUOLbMc\u002fHThnRGlvyD\u002fLoUW28\u002f3EP662Yn\u002fZPcE\u002f0NVW7C+7tz8K16NwPQqXP8e6uI0G8FY\u002fLUMc6+I2Gj8AAAAAAAAAAAAAAAAAAAAALUMc6+I2Sj8H8BZIUPx4P8e6uI0G8JY\u002ff2q8dJMYtD8GEhQ\u002fxtzFP9Pe4AuTqco\u002fl\u002f+Qfvs6yD+PwvUoXI\u002fCP4EmwoanV7o\u002fQxzr4jYasD90RpT2Bl+IP\u002fyp8dJNYlA\u002fLUMc6+I2Gj8AAAAAAAAAAAAAAAAAAAAAE2HD0ytlaT8JG55eKcuQP3BfB84ZUao\u002fNe84RUdywT8T8kHPZtXPP+kmMQisHMo\u002f7uvAOSNKwz89m1Wfq624P2TMXUvIB60\u002fgnNGlPYGnz+u2F92Tx52P2EyVTAqqUM\u002fAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAkDF3LSEfpD9g5dAi2\u002fm+PzbNO07Rkcw\u002fEOm3rwPn1D+BlUOLbOfDP77BFyZTBbM\u002f2ht8YTJVoD+1pnnHKTqSPwkbnl4py4A\u002f\u002fKnx0k1iYD8tQxzr4jYqPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA6+I2GsBbwD\u002fRItv5fmrQP\u002fcGX5hMFdQ\u002f+n5qvHSTyD9ZF7fRAN6yP3ctIR\u002f0bJY\u002fNBE2PL1Shj\u002f6fmq8dJNoP2EyVTAqqTM\u002fLUMc6+I2Gj8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAliGOdXEbzT8tQxzr4jbWP0HxY8xdS9A\u002ffa62Yn\u002fZvT92Tx4Wak2jPyDSb18Hzok\u002fE2HD0ytlaT8tQxzr4jZKPy1DHOviNho\u002fAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAArrZif9k94z9YObTIdr7PP0p7gy9Mpro\u002fat5xio7koj8JG55eKcuAPy9uowG8BVI\u002fLUMc6+I2Oj8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","shape":"15, 15"},"type":"heatmap"}],                        {"template":{"data":{"histogram2dcontour":[{"type":"histogram2dcontour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"choropleth":[{"type":"choropleth","colorbar":{"outlinewidth":0,"ticks":""}}],"histogram2d":[{"type":"histogram2d","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"heatmap":[{"type":"heatmap","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"contourcarpet":[{"type":"contourcarpet","colorbar":{"outlinewidth":0,"ticks":""}}],"contour":[{"type":"contour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"surface":[{"type":"surface","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"mesh3d":[{"type":"mesh3d","colorbar":{"outlinewidth":0,"ticks":""}}],"scatter":[{"fillpattern":{"fillmode":"overlay","size":10,"solidity":0.2},"type":"scatter"}],"parcoords":[{"type":"parcoords","line":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolargl":[{"type":"scatterpolargl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"bar":[{"error_x":{"color":"#2a3f5f"},"error_y":{"color":"#2a3f5f"},"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"bar"}],"scattergeo":[{"type":"scattergeo","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolar":[{"type":"scatterpolar","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"histogram":[{"marker":{"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"histogram"}],"scattergl":[{"type":"scattergl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatter3d":[{"type":"scatter3d","line":{"colorbar":{"outlinewidth":0,"ticks":""}},"marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattermap":[{"type":"scattermap","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterternary":[{"type":"scatterternary","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattercarpet":[{"type":"scattercarpet","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"carpet":[{"aaxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"baxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"type":"carpet"}],"table":[{"cells":{"fill":{"color":"#EBF0F8"},"line":{"color":"white"}},"header":{"fill":{"color":"#C8D4E3"},"line":{"color":"white"}},"type":"table"}],"barpolar":[{"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"barpolar"}],"pie":[{"automargin":true,"type":"pie"}]},"layout":{"autotypenumbers":"strict","colorway":["#636efa","#EF553B","#00cc96","#ab63fa","#FFA15A","#19d3f3","#FF6692","#B6E880","#FF97FF","#FECB52"],"font":{"color":"#2a3f5f"},"hovermode":"closest","hoverlabel":{"align":"left"},"paper_bgcolor":"white","plot_bgcolor":"#E5ECF6","polar":{"bgcolor":"#E5ECF6","angularaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"radialaxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"ternary":{"bgcolor":"#E5ECF6","aaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"baxis":{"gridcolor":"white","linecolor":"white","ticks":""},"caxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"coloraxis":{"colorbar":{"outlinewidth":0,"ticks":""}},"colorscale":{"sequential":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"sequentialminus":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"diverging":[[0,"#8e0152"],[0.1,"#c51b7d"],[0.2,"#de77ae"],[0.3,"#f1b6da"],[0.4,"#fde0ef"],[0.5,"#f7f7f7"],[0.6,"#e6f5d0"],[0.7,"#b8e186"],[0.8,"#7fbc41"],[0.9,"#4d9221"],[1,"#276419"]]},"xaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"yaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"scene":{"xaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"yaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"zaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2}},"shapedefaults":{"line":{"color":"#2a3f5f"}},"annotationdefaults":{"arrowcolor":"#2a3f5f","arrowhead":0,"arrowwidth":1},"geo":{"bgcolor":"white","landcolor":"#E5ECF6","subunitcolor":"white","showland":true,"showlakes":true,"lakecolor":"white"},"title":{"x":0.05}}},"title":{"text":"West","x":0},"xaxis":{"title":{"text":"Seed"},"gridcolor":"rgba(125,132,150,.18)","zerolinecolor":"rgba(125,132,150,.3)"},"margin":{"l":48,"r":16,"t":28,"b":40},"font":{"family":"Inter, system-ui, sans-serif","size":12,"color":"#7d8496"},"legend":{"orientation":"h","y":1.12,"x":0},"height":440,"paper_bgcolor":"rgba(0,0,0,0)","plot_bgcolor":"rgba(0,0,0,0)","yaxis":{"gridcolor":"rgba(125,132,150,.18)","zerolinecolor":"rgba(125,132,150,.3)"}},                        {"displayModeBar": false, "responsive": true}                    )                };            </script>        </div></div>
+<p class="cap">Cells under 0.5% are left blank.</p></section><section id="paper"><h2>Paper trading</h2><p class="sub">Three model picks a day, $10 paper stake each</p>
+<div class="note">Paper trading only: no real money. With no free sportsbook odds feed available,
+every pick is priced at the model's own fair odds (no vig), so this measures whether the model's
+probabilities hold up, not real betting returns. $10 flat stake per pick.</div>
+<p class="cap">Daily rules: the strongest moneyline, the strongest player over/under (points,
+rebounds or assists against a reference line of the season average rounded to the half point),
+and a two-leg parlay that joins the two from different games. Each day's picks are written to an
+append-only log before the first tip and are never edited after.</p>
+<div class="tabs"><span class="tab on">Forward log (live from Dec 14, 2026)</span><span class="tab">Retro test</span></div>
+<div class="metrics"><div class="metric"><div class="m-label">Picks logged</div><div class="m-value">3</div></div><div class="metric"><div class="m-label">Graded</div><div class="m-value">0</div><div class="m-sub">games tonight</div></div><div class="metric"><div class="m-label">Hit rate</div><div class="m-value">pending</div></div><div class="metric"><div class="m-label">P&amp;L</div><div class="m-value">pending</div></div></div>
+<table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Slate</th>
+      <th>Type</th>
+      <th>Pick</th>
+      <th>Model prob</th>
+      <th>Fair odds</th>
+      <th>Logged (ET)</th>
+      <th>First tip (ET)</th>
+      <th>Stake</th>
+      <th>Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>2026-12-14</td>
+      <td>Moneyline</td>
+      <td>LAL moneyline (NO @ LAL)</td>
+      <td>85.2%</td>
+      <td>1.17</td>
+      <td>Dec 14, 5:41 PM</td>
+      <td>10:00 PM</td>
+      <td>$10</td>
+      <td>pending</td>
+    </tr>
+    <tr>
+      <td>2026-12-14</td>
+      <td>Player prop</td>
+      <td>Dennis Schroder under 4.5 assists</td>
+      <td>70.6%</td>
+      <td>1.42</td>
+      <td>Dec 14, 5:41 PM</td>
+      <td>7:00 PM</td>
+      <td>$10</td>
+      <td>pending</td>
+    </tr>
+    <tr>
+      <td>2026-12-14</td>
+      <td>Mixed parlay</td>
+      <td>LAL moneyline (NO @ LAL) + Dennis Schroder under 4.5 assists</td>
+      <td>60.2%</td>
+      <td>1.66</td>
+      <td>Dec 14, 5:41 PM</td>
+      <td>7:00 PM</td>
+      <td>$10</td>
+      <td>pending</td>
+    </tr>
+  </tbody>
+</table>
+<h3>Retro test (same rules, past slates)</h3>
+<p class="cap">The same rules applied to every past slate with walk-forward predictions. Useful as
+a sanity check, but it is not a forward test.</p>
+<div style="height:340px; width:100%;">                            <div id="d497b029-02b5-4adb-b178-2e60bfabdeed" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("d497b029-02b5-4adb-b178-2e60bfabdeed")) {                    Plotly.newPlot(                        "d497b029-02b5-4adb-b178-2e60bfabdeed",                        [{"line":{"color":"#1240e0"},"mode":"lines","name":"Mixed parlay","x":["2025-10-27T00:00:00.000000","2025-10-28T00:00:00.000000","2025-10-29T00:00:00.000000","2025-10-30T00:00:00.000000","2025-10-31T00:00:00.000000","2025-11-01T00:00:00.000000","2025-11-02T00:00:00.000000","2025-11-03T00:00:00.000000","2025-11-04T00:00:00.000000","2025-11-05T00:00:00.000000","2025-11-07T00:00:00.000000","2025-11-08T00:00:00.000000","2025-11-09T00:00:00.000000","2025-11-10T00:00:00.000000","2025-11-11T00:00:00.000000","2025-11-12T00:00:00.000000","2025-11-13T00:00:00.000000","2025-11-14T00:00:00.000000","2025-11-15T00:00:00.000000","2025-11-16T00:00:00.000000","2025-11-17T00:00:00.000000","2025-11-18T00:00:00.000000","2025-11-19T00:00:00.000000","2025-11-20T00:00:00.000000","2025-11-21T00:00:00.000000","2025-11-22T00:00:00.000000","2025-11-23T00:00:00.000000","2025-11-24T00:00:00.000000","2025-11-25T00:00:00.000000","2025-11-26T00:00:00.000000","2025-11-28T00:00:00.000000","2025-11-29T00:00:00.000000","2025-11-30T00:00:00.000000","2025-12-01T00:00:00.000000","2025-12-02T00:00:00.000000","2025-12-03T00:00:00.000000","2025-12-04T00:00:00.000000","2025-12-05T00:00:00.000000","2025-12-06T00:00:00.000000","2025-12-07T00:00:00.000000","2025-12-08T00:00:00.000000","2025-12-09T00:00:00.000000","2025-12-10T00:00:00.000000","2025-12-11T00:00:00.000000","2025-12-12T00:00:00.000000","2025-12-13T00:00:00.000000","2025-12-14T00:00:00.000000","2025-12-15T00:00:00.000000","2025-12-17T00:00:00.000000","2025-12-18T00:00:00.000000","2025-12-19T00:00:00.000000","2025-12-20T00:00:00.000000","2025-12-21T00:00:00.000000","2025-12-22T00:00:00.000000","2025-12-23T00:00:00.000000","2025-12-25T00:00:00.000000","2025-12-26T00:00:00.000000","2025-12-27T00:00:00.000000","2025-12-28T00:00:00.000000","2025-12-29T00:00:00.000000","2025-12-30T00:00:00.000000","2025-12-31T00:00:00.000000","2026-01-01T00:00:00.000000","2026-01-02T00:00:00.000000","2026-01-03T00:00:00.000000","2026-01-04T00:00:00.000000","2026-01-05T00:00:00.000000","2026-01-06T00:00:00.000000","2026-01-07T00:00:00.000000","2026-01-08T00:00:00.000000","2026-01-09T00:00:00.000000","2026-01-10T00:00:00.000000","2026-01-11T00:00:00.000000","2026-01-12T00:00:00.000000","2026-01-13T00:00:00.000000","2026-01-14T00:00:00.000000","2026-01-15T00:00:00.000000","2026-01-16T00:00:00.000000","2026-01-17T00:00:00.000000","2026-01-18T00:00:00.000000","2026-01-19T00:00:00.000000","2026-01-20T00:00:00.000000","2026-01-21T00:00:00.000000","2026-01-22T00:00:00.000000","2026-01-23T00:00:00.000000","2026-01-24T00:00:00.000000","2026-01-25T00:00:00.000000","2026-01-26T00:00:00.000000","2026-01-27T00:00:00.000000","2026-01-28T00:00:00.000000","2026-01-29T00:00:00.000000","2026-01-30T00:00:00.000000","2026-01-31T00:00:00.000000","2026-02-01T00:00:00.000000","2026-02-02T00:00:00.000000","2026-02-03T00:00:00.000000","2026-02-04T00:00:00.000000","2026-02-05T00:00:00.000000","2026-02-06T00:00:00.000000","2026-02-07T00:00:00.000000","2026-02-08T00:00:00.000000","2026-02-09T00:00:00.000000","2026-02-10T00:00:00.000000","2026-02-11T00:00:00.000000","2026-02-12T00:00:00.000000","2026-02-19T00:00:00.000000","2026-02-20T00:00:00.000000","2026-02-21T00:00:00.000000","2026-02-22T00:00:00.000000","2026-02-23T00:00:00.000000","2026-02-24T00:00:00.000000","2026-02-25T00:00:00.000000","2026-02-26T00:00:00.000000","2026-02-27T00:00:00.000000","2026-02-28T00:00:00.000000","2026-03-01T00:00:00.000000","2026-03-02T00:00:00.000000","2026-03-03T00:00:00.000000","2026-03-04T00:00:00.000000","2026-03-05T00:00:00.000000","2026-03-06T00:00:00.000000","2026-03-07T00:00:00.000000","2026-03-08T00:00:00.000000","2026-03-09T00:00:00.000000","2026-03-10T00:00:00.000000","2026-03-11T00:00:00.000000","2026-03-12T00:00:00.000000","2026-03-13T00:00:00.000000","2026-03-14T00:00:00.000000","2026-03-15T00:00:00.000000","2026-03-16T00:00:00.000000","2026-03-17T00:00:00.000000","2026-03-18T00:00:00.000000","2026-03-19T00:00:00.000000","2026-03-20T00:00:00.000000","2026-03-21T00:00:00.000000","2026-03-22T00:00:00.000000","2026-03-23T00:00:00.000000","2026-03-24T00:00:00.000000","2026-03-25T00:00:00.000000","2026-03-26T00:00:00.000000","2026-03-27T00:00:00.000000","2026-03-28T00:00:00.000000","2026-03-29T00:00:00.000000","2026-03-30T00:00:00.000000","2026-03-31T00:00:00.000000","2026-04-01T00:00:00.000000","2026-04-02T00:00:00.000000","2026-04-03T00:00:00.000000","2026-04-04T00:00:00.000000","2026-04-05T00:00:00.000000","2026-04-06T00:00:00.000000","2026-04-07T00:00:00.000000","2026-04-08T00:00:00.000000","2026-04-09T00:00:00.000000","2026-04-10T00:00:00.000000","2026-04-12T00:00:00.000000","2026-04-14T00:00:00.000000","2026-04-15T00:00:00.000000","2026-04-17T00:00:00.000000","2026-04-18T00:00:00.000000","2026-04-19T00:00:00.000000","2026-04-20T00:00:00.000000","2026-04-21T00:00:00.000000","2026-04-22T00:00:00.000000","2026-04-23T00:00:00.000000","2026-04-24T00:00:00.000000","2026-04-25T00:00:00.000000","2026-04-26T00:00:00.000000","2026-04-27T00:00:00.000000","2026-04-28T00:00:00.000000","2026-04-29T00:00:00.000000","2026-04-30T00:00:00.000000","2026-05-01T00:00:00.000000","2026-05-03T00:00:00.000000","2026-05-04T00:00:00.000000","2026-05-05T00:00:00.000000","2026-05-06T00:00:00.000000","2026-05-07T00:00:00.000000","2026-05-08T00:00:00.000000","2026-05-09T00:00:00.000000","2026-05-10T00:00:00.000000","2026-05-11T00:00:00.000000","2026-05-15T00:00:00.000000","2026-10-25T00:00:00.000000","2026-10-26T00:00:00.000000","2026-10-27T00:00:00.000000","2026-10-28T00:00:00.000000","2026-10-29T00:00:00.000000","2026-10-30T00:00:00.000000","2026-10-31T00:00:00.000000","2026-11-01T00:00:00.000000","2026-11-02T00:00:00.000000","2026-11-04T00:00:00.000000","2026-11-05T00:00:00.000000","2026-11-06T00:00:00.000000","2026-11-07T00:00:00.000000","2026-11-08T00:00:00.000000","2026-11-09T00:00:00.000000","2026-11-10T00:00:00.000000","2026-11-11T00:00:00.000000","2026-11-12T00:00:00.000000","2026-11-13T00:00:00.000000","2026-11-14T00:00:00.000000","2026-11-15T00:00:00.000000","2026-11-16T00:00:00.000000","2026-11-17T00:00:00.000000","2026-11-18T00:00:00.000000","2026-11-19T00:00:00.000000","2026-11-20T00:00:00.000000","2026-11-21T00:00:00.000000","2026-11-22T00:00:00.000000","2026-11-23T00:00:00.000000","2026-11-24T00:00:00.000000","2026-11-25T00:00:00.000000","2026-11-27T00:00:00.000000","2026-11-28T00:00:00.000000","2026-11-29T00:00:00.000000","2026-11-30T00:00:00.000000","2026-12-01T00:00:00.000000","2026-12-02T00:00:00.000000","2026-12-03T00:00:00.000000","2026-12-04T00:00:00.000000","2026-12-05T00:00:00.000000","2026-12-06T00:00:00.000000","2026-12-07T00:00:00.000000","2026-12-08T00:00:00.000000","2026-12-10T00:00:00.000000","2026-12-12T00:00:00.000000","2026-12-13T00:00:00.000000"],"y":{"dtype":"f8","bdata":"8vxFDr2xFkAG2Ej3KXAqQNwvi98THjNAxsU31UncOECaAUZtYlM\u002fQJoBRm1iUzVAqw6YdNidOEBu8pNDg8w+QFT6bw6Ak0NADpZYLevERUCCpDAP7XJJQOUCO1MvK01A5QI7Uy8rSEDlAjtTLytDQD4I5Z\u002fezUdA5t+z4I5dSkDm37Pgjl1FQObfs+COXUBAzL9nwR27NkCYf8+CO3YpQGD+PQvu2AVAdOVdTCrzJ0ChS3Da4yExQIQuwWmPhxxAszaURJlwJ0CYtaEkyoT7P0rScPfH1yJAYNvyiICD4r+2LY8IOCglwNuWRwQclDTAicgb6+L1KMBE5I118Xo2wCLyxrp4PUDAIvLGung9RcAi8sa6eD1KwGb+z6VwLUfAZv7PpXAtTMBqB0P6zT1JwGoHQ\u002frNPU7ApqZOD0CsSsCCuoHMZrxGwFDcYxS8uj\u002fAxnlr5PalN8DjvDVy+9JAwOO8NXL70kXA47w1cvvSSsCbpr6\u002fd0ZHwJumvr93RkzATlPf3zujUMBkLc8\u002fnJROwLKW5x9OylHAspbnH05KVMCylucfTspWwOdILZa\u002fVFXA50gtlr\u002fUV8DnSC2Wv1RawOdILZa\u002f1FzA50gtlr9UX8B0pBbLX+pgwPGyNIY1ImDAdollzXqSXcAitu9iFhJcwCK272IWkl7ACJfLCne\u002fXMAIl8sKdz9fwITLZYW732DAhMtlhbsfYsCEy2WFu19jwITLZYW7n2TAVlZ0LY71YsBWVnQtjjVkwFZWdC2OdWXAVlZ0LY61ZsBWVnQtjvVnwFZWdC2ONWnA8kXbrzllaMCvGYfHKC9nwOboquCxp2XAKHZ4g0fjZMDyi5Fbtu5jwCPSlQHfEmPAI9KVAd9SZMAj0pUB35JlwM6dRf7OqWTAzp1F\u002fs7pZcD43+kU9VxlwJvh2dAkUGTAKov43Ko8Y8CKbVqb1npiwKQoEkzWvGHARim42OgIYcBGKbjY6EhiwLO8kZNBamHAHSdB+2zjYMAdJ0H7bCNiwDrxxqXOi2HA1SpJFd\u002f8X8BqlaSKbz5hwGqVpIpvfmLAlH0MAfK2YcCUfQwB8vZiwJR9DAHyNmTAlH0MAfJ2ZcCUfQwB8rZmwJR9DAHy9mfAx9Xl12Y\u002fZ8BR87RprIxmwByPyEtGymXAHI\u002fIS0YKZ8Acj8hLRkpowBRYoNdgN2fArPs0+ZN\u002fZsBMn4EDYIxlwEyfgQNgzGbAaFC38V6RZcBk9quddrNkwIS+I77QAGTAVvG+I1ErY8B43ppT+0liwFhNLtIYkWHAWE0u0hjRYsBYTS7SGBFkwFhNLtIYUWXA5s2jW04bZMD8Phgqh4BjwOQJSInQqmLA9JFu8hnlYcD0kW7yGSVjwN41aDFhr2LA3jVoMWHvY8DB0eROE9hiwMHR5E4TGGTAbBhQV\u002fpqY8BsGFBX+qpkwE\u002f8wCi7EWTAvXlWztCCY8C9eVbO0MJkwL15Vs7QAmbAMe3M0qdMZcAw\u002fiipSHRkwP5ery8Rh2PAAXPOTJfjYsCCx27AUwJiwLAdSylYH2HAvIuZ5AN9YMAy4thjCBVfwASPjDSKSl3ABI+MNIrKX8AlH\u002fXFuWRewPzMYmorSFzAylSi7J02W8Co3M4XDIdZwHWpzkEbCVjAdanOQRuJWsD1Fc28dZVYwGnVF5wznVfAH1350W\u002fHVsBhq04mhw1UwGGrTiaHjVbAXCiU+hdOVMCUXh\u002fEzsFRwMZpbyAWPFDAxmlvIBa8UsDGaW8gFjxVwIKM6JqydVPAgozomrL1VcA+P8KnL5dTwC3s7rn6T1HA1otxJboVTsCdXDpA3bBJwGzBzjwILUbAKDFsTLznQMAoMWxMvOdFwCgxbEy850rAeBo4Xxg1RsB4GjhfGDVLwLyTLGUEDEjAvJMsZQQMTcDeSZYyAgZRwI\u002feNR3edk3AkMot6CRSSMBipCtmUuVDwI41q1h+Rj\u002fANCFXvMrRNcA0IVe8ytE\u002fwADLVYPt4TjAkXS7uSOwMcCRdLu5I7A7wEi63dwR2ELATp7fv\u002f5fP8ACPpSj3XU2wAEfytHuOkDAyEtSnG\u002f0OsDkJSnON3pCwPC0KoWurjfAeFqVQlfXQMBeNRLPRKo5wHxof+4SITPAOISEQctvKMCcLIQ+5xgYwKBRrdR9kcI\u002fQn35a3+ZIEBfKyE\u002fcjsuQL5WQn7kdhRAQqm9gRuJE8DAAwAkuAgTQED8\u002f9tH9xTAIP7\u002f7aN7LsA+HsHo0nghwNjjZmqXYv6\u002fZD2e8XxMFECcwmEOg7MTwJ4glp2fbQRAse80MTDJHcACux7e8ysDQH+i8BAGah7AoCg8hIGaMcDQJ8zioGAlwOgTZnFQsDTA6BNmcVCwPsD0CbM4KFhEwPQJszgoWEnAVdWEURFCQ8BV1YRREUJIwFXVhFERQk3AqmrCqAghUcCqasKoCKFTwKpqwqgIIVbAqmrCqAihWMCqasKoCCFbwA=="},"type":"scatter"},{"line":{"color":"#e0661f"},"mode":"lines","name":"Moneyline","x":["2025-10-27T00:00:00.000000","2025-10-28T00:00:00.000000","2025-10-29T00:00:00.000000","2025-10-30T00:00:00.000000","2025-10-31T00:00:00.000000","2025-11-01T00:00:00.000000","2025-11-02T00:00:00.000000","2025-11-03T00:00:00.000000","2025-11-04T00:00:00.000000","2025-11-05T00:00:00.000000","2025-11-06T00:00:00.000000","2025-11-07T00:00:00.000000","2025-11-08T00:00:00.000000","2025-11-09T00:00:00.000000","2025-11-10T00:00:00.000000","2025-11-11T00:00:00.000000","2025-11-12T00:00:00.000000","2025-11-13T00:00:00.000000","2025-11-14T00:00:00.000000","2025-11-15T00:00:00.000000","2025-11-16T00:00:00.000000","2025-11-17T00:00:00.000000","2025-11-18T00:00:00.000000","2025-11-19T00:00:00.000000","2025-11-20T00:00:00.000000","2025-11-21T00:00:00.000000","2025-11-22T00:00:00.000000","2025-11-23T00:00:00.000000","2025-11-24T00:00:00.000000","2025-11-25T00:00:00.000000","2025-11-26T00:00:00.000000","2025-11-28T00:00:00.000000","2025-11-29T00:00:00.000000","2025-11-30T00:00:00.000000","2025-12-01T00:00:00.000000","2025-12-02T00:00:00.000000","2025-12-03T00:00:00.000000","2025-12-04T00:00:00.000000","2025-12-05T00:00:00.000000","2025-12-06T00:00:00.000000","2025-12-07T00:00:00.000000","2025-12-08T00:00:00.000000","2025-12-09T00:00:00.000000","2025-12-10T00:00:00.000000","2025-12-11T00:00:00.000000","2025-12-12T00:00:00.000000","2025-12-13T00:00:00.000000","2025-12-14T00:00:00.000000","2025-12-15T00:00:00.000000","2025-12-16T00:00:00.000000","2025-12-17T00:00:00.000000","2025-12-18T00:00:00.000000","2025-12-19T00:00:00.000000","2025-12-20T00:00:00.000000","2025-12-21T00:00:00.000000","2025-12-22T00:00:00.000000","2025-12-23T00:00:00.000000","2025-12-25T00:00:00.000000","2025-12-26T00:00:00.000000","2025-12-27T00:00:00.000000","2025-12-28T00:00:00.000000","2025-12-29T00:00:00.000000","2025-12-30T00:00:00.000000","2025-12-31T00:00:00.000000","2026-01-01T00:00:00.000000","2026-01-02T00:00:00.000000","2026-01-03T00:00:00.000000","2026-01-04T00:00:00.000000","2026-01-05T00:00:00.000000","2026-01-06T00:00:00.000000","2026-01-07T00:00:00.000000","2026-01-08T00:00:00.000000","2026-01-09T00:00:00.000000","2026-01-10T00:00:00.000000","2026-01-11T00:00:00.000000","2026-01-12T00:00:00.000000","2026-01-13T00:00:00.000000","2026-01-14T00:00:00.000000","2026-01-15T00:00:00.000000","2026-01-16T00:00:00.000000","2026-01-17T00:00:00.000000","2026-01-18T00:00:00.000000","2026-01-19T00:00:00.000000","2026-01-20T00:00:00.000000","2026-01-21T00:00:00.000000","2026-01-22T00:00:00.000000","2026-01-23T00:00:00.000000","2026-01-24T00:00:00.000000","2026-01-25T00:00:00.000000","2026-01-26T00:00:00.000000","2026-01-27T00:00:00.000000","2026-01-28T00:00:00.000000","2026-01-29T00:00:00.000000","2026-01-30T00:00:00.000000","2026-01-31T00:00:00.000000","2026-02-01T00:00:00.000000","2026-02-02T00:00:00.000000","2026-02-03T00:00:00.000000","2026-02-04T00:00:00.000000","2026-02-05T00:00:00.000000","2026-02-06T00:00:00.000000","2026-02-07T00:00:00.000000","2026-02-08T00:00:00.000000","2026-02-09T00:00:00.000000","2026-02-10T00:00:00.000000","2026-02-11T00:00:00.000000","2026-02-12T00:00:00.000000","2026-02-19T00:00:00.000000","2026-02-20T00:00:00.000000","2026-02-21T00:00:00.000000","2026-02-22T00:00:00.000000","2026-02-23T00:00:00.000000","2026-02-24T00:00:00.000000","2026-02-25T00:00:00.000000","2026-02-26T00:00:00.000000","2026-02-27T00:00:00.000000","2026-02-28T00:00:00.000000","2026-03-01T00:00:00.000000","2026-03-02T00:00:00.000000","2026-03-03T00:00:00.000000","2026-03-04T00:00:00.000000","2026-03-05T00:00:00.000000","2026-03-06T00:00:00.000000","2026-03-07T00:00:00.000000","2026-03-08T00:00:00.000000","2026-03-09T00:00:00.000000","2026-03-10T00:00:00.000000","2026-03-11T00:00:00.000000","2026-03-12T00:00:00.000000","2026-03-13T00:00:00.000000","2026-03-14T00:00:00.000000","2026-03-15T00:00:00.000000","2026-03-16T00:00:00.000000","2026-03-17T00:00:00.000000","2026-03-18T00:00:00.000000","2026-03-19T00:00:00.000000","2026-03-20T00:00:00.000000","2026-03-21T00:00:00.000000","2026-03-22T00:00:00.000000","2026-03-23T00:00:00.000000","2026-03-24T00:00:00.000000","2026-03-25T00:00:00.000000","2026-03-26T00:00:00.000000","2026-03-27T00:00:00.000000","2026-03-28T00:00:00.000000","2026-03-29T00:00:00.000000","2026-03-30T00:00:00.000000","2026-03-31T00:00:00.000000","2026-04-01T00:00:00.000000","2026-04-02T00:00:00.000000","2026-04-03T00:00:00.000000","2026-04-04T00:00:00.000000","2026-04-05T00:00:00.000000","2026-04-06T00:00:00.000000","2026-04-07T00:00:00.000000","2026-04-08T00:00:00.000000","2026-04-09T00:00:00.000000","2026-04-10T00:00:00.000000","2026-04-12T00:00:00.000000","2026-04-14T00:00:00.000000","2026-04-15T00:00:00.000000","2026-04-17T00:00:00.000000","2026-04-18T00:00:00.000000","2026-04-19T00:00:00.000000","2026-04-20T00:00:00.000000","2026-04-21T00:00:00.000000","2026-04-22T00:00:00.000000","2026-04-23T00:00:00.000000","2026-04-24T00:00:00.000000","2026-04-25T00:00:00.000000","2026-04-26T00:00:00.000000","2026-04-27T00:00:00.000000","2026-04-28T00:00:00.000000","2026-04-29T00:00:00.000000","2026-04-30T00:00:00.000000","2026-05-01T00:00:00.000000","2026-05-02T00:00:00.000000","2026-05-03T00:00:00.000000","2026-05-04T00:00:00.000000","2026-05-05T00:00:00.000000","2026-05-06T00:00:00.000000","2026-05-07T00:00:00.000000","2026-05-08T00:00:00.000000","2026-05-09T00:00:00.000000","2026-05-10T00:00:00.000000","2026-05-11T00:00:00.000000","2026-05-12T00:00:00.000000","2026-05-13T00:00:00.000000","2026-05-15T00:00:00.000000","2026-05-17T00:00:00.000000","2026-05-18T00:00:00.000000","2026-05-19T00:00:00.000000","2026-05-20T00:00:00.000000","2026-05-21T00:00:00.000000","2026-05-22T00:00:00.000000","2026-05-23T00:00:00.000000","2026-05-24T00:00:00.000000","2026-05-25T00:00:00.000000","2026-05-26T00:00:00.000000","2026-05-28T00:00:00.000000","2026-05-30T00:00:00.000000","2026-06-03T00:00:00.000000","2026-06-05T00:00:00.000000","2026-06-08T00:00:00.000000","2026-06-10T00:00:00.000000","2026-06-13T00:00:00.000000","2026-10-25T00:00:00.000000","2026-10-26T00:00:00.000000","2026-10-27T00:00:00.000000","2026-10-28T00:00:00.000000","2026-10-29T00:00:00.000000","2026-10-30T00:00:00.000000","2026-10-31T00:00:00.000000","2026-11-01T00:00:00.000000","2026-11-02T00:00:00.000000","2026-11-04T00:00:00.000000","2026-11-05T00:00:00.000000","2026-11-06T00:00:00.000000","2026-11-07T00:00:00.000000","2026-11-08T00:00:00.000000","2026-11-09T00:00:00.000000","2026-11-10T00:00:00.000000","2026-11-11T00:00:00.000000","2026-11-12T00:00:00.000000","2026-11-13T00:00:00.000000","2026-11-14T00:00:00.000000","2026-11-15T00:00:00.000000","2026-11-16T00:00:00.000000","2026-11-17T00:00:00.000000","2026-11-18T00:00:00.000000","2026-11-19T00:00:00.000000","2026-11-20T00:00:00.000000","2026-11-21T00:00:00.000000","2026-11-22T00:00:00.000000","2026-11-23T00:00:00.000000","2026-11-24T00:00:00.000000","2026-11-25T00:00:00.000000","2026-11-27T00:00:00.000000","2026-11-28T00:00:00.000000","2026-11-29T00:00:00.000000","2026-11-30T00:00:00.000000","2026-12-01T00:00:00.000000","2026-12-02T00:00:00.000000","2026-12-03T00:00:00.000000","2026-12-04T00:00:00.000000","2026-12-05T00:00:00.000000","2026-12-06T00:00:00.000000","2026-12-07T00:00:00.000000","2026-12-08T00:00:00.000000","2026-12-10T00:00:00.000000","2026-12-11T00:00:00.000000","2026-12-12T00:00:00.000000","2026-12-13T00:00:00.000000"],"y":{"dtype":"f8","bdata":"bBWDHBac\u002fT9n\u002fRall\u002fkWQM4Hbs9hsB5AuDbnQV2SIUABBFM1R+0lQBBAMFVz1O4\u002fZhNg5N9b\u002fz+r78zZefAMQABuPzp+aBtA7p2zh9H1IECQEGPCc1H4v0TstKoqB+A\u002fPLhOsBPTEUAnF5U3pY0XQNm3brNVWh9AvaNHzdy\u002fJUD2d5pLN6EnQLC\u002f01y6Cf0\u002fPaAybM7PDkCsPM+KKtESQHxDodxHlx5AvRw0yFRxIEDV5xl90JUlQMbBg2z9UidAMA4eZOuX+j9SIr93segGQNduIESnixzAipHUdBhyFsCDUlgATwwOwKEUFsATgyvAir3Wo6E1JsA86YtcLhQiwDVxAvF5DRzAzBFMGzDHF8DmCKYNmOMvwOHlmZ9AhivALC5n+zmlKMDOgSmFrxYlwBHnvBeLJCPAvc38bGp\u002fHcAoBEx7ONwYwH4MVtpRiAvAljGhsx0+A0AJs2S+oZgQQIDkvzSYbhpAv1hpezutIEAIOrUkJJb6vzCHfqu0YtE\u002fxgukWup0I8AAAGWGEcnGPwBs5rnbpCPAaxBbEFfeIcCC1OQ9PuYVwEFq8h4f8y7ACKMXbvBFLMD0V1NiIlUpwPqrKTGRqjbA\u002fdWUmEhVQMD91ZSYSFVFwP3VlJhIVUrA5fF9OWqRScDSfeUDbdlIwJiE2ZVWHEfAmR6of35kRsAHRfBfpCFFwJ0I\u002fRiUSkTAnQj9GJRKScD34Wv\u002f6+RHwPfha\u002f\u002fr5EzAYUqKpCITS8AeEABloYBKwNuN+2iLukfAYAM8JfyvRsBgAzwl\u002fK9LwOSTjy0j4krA5JOPLSPiT8CszJq9KnhOwJkOubr1Yk3A8QFgyfehS8A+82dozNVIwIq1Rl7SXUjALyZdGtqCR8A3+nwzRJlGwDf6fDNEmUvApuukdFzSSsD98VUmYmxJwP3xVSZibE7ABqFU3eiJTcCPNrPV8MVMwLGN5G6x9krAIAm4HxN6SsAxmyleuYFJwNB0Dmw0cEjAXMQ23KDkR8CJnpfi6npGwIFHzUfavEXAe80iMf6FRMAhZRcrYJNDwM87FkXTdUDAzzsWRdN1RcDPOxZF03VKwAulnK9kvUnAp0VciiqTSMCnRVyKKpNNwNQiLkWVSVHAZxB1HVL8UMBnEHUdUnxTwJr0KFnUH1PAsxmg45X4UsDem8ZNir5SwN6bxk2KPlXAdhvDZDbDVMChH3zM4AZUwBp+tNH\u002fr1PAl3\u002f4y78eU8Choptpv+1SwJYU5iLMM1LAkwAStlC3UcD1+fk51zhRwBgqRX+J0lDA1a3M+UJCUMCqnq2cWKVPwKIhAxhBD0\u002fA0ZABjKAHUsDxr3SjiTJRwKWDgCVTTFDA+GmHxIj3T8Dxsuk1YQJPwFF5RGvx9U3Ac00Wpeh1TcAYRm2Imw5NwAyjNsRNB1HAJBWL1VYAUMCr5rTqj5VPwP1H\u002fC0CzU7A9jKy\u002fSspTsDPwtoJiHRNwJethoM5GE3ADOzDKKrXTMAG9mEU1etQwBw3Rfjbm1DAioIgN7AqUMCGklN7ZChPwBxTVvczmE7AYxyQumjmTcDfkCdOW9NMwLvv3ZdKb0zAuKMCiMiES8BxU\u002fLRcJRKwL\u002fKifQn0EjAuHUIdR0oSMCNF+X2DE9HwAEQknELD0fABml\u002fSLMCRsBrzgz2YcVEwCi5qNmtWUTAGJsdLbI4QsDKMeuGg85BwCzf48mEYEHA0jMG+\u002f2BPsDpGYP9\u002fkBEwJQJUjDSE0LAGylmMHG9P8AjJUuDLBg9wJKSpUEWjEPAkpKlQRaMSMDGp6bzAUBHwManpvMBQEzAeV3Nro3\u002fScAFCT+uqgdIwCWzJktX+UXAkkRsmcAfRMAnhxwMXvhCwEFfM8Ekm0DAQV8zwSSbRcBBXzPBJJtKwEFfM8Ekm0\u002fAOppxo9idTcAdzbhR7E5RwDYzxsXSeFDAhNaIcG9wT8Aa\u002fR2nFcZNwNVvfaGXe0vAM4HI3ucIScB0\u002fiErxPRGwDTKgI\u002fl2UTAebAHJIkrQ8B5sAckiStIwGbsomR2y0XAZuyiZHbLSsBm7KJkdstPwORyyHDV5k3AlDE\u002f9rGzScC3ShqHGrVHwLdKGocatUzAtu0PuLjMScB2bScNF+REwEdqpHyESkLA5WP0FS0mPcDloTFXbN8zwOWhMVds3z3A8tCYK7bvQ8Dy0Jgrtu9IwPLQmCu2703AIZcChOFtSsAhlwKE4W1PwJBLAcLwNlLAR3aX20SEUcC41AMF7A1RwLjUAwXsjVPAuNQDBewNVsDm6vw4QppVwKY4GJ077lTApjgYnTtuV8CIpleJ8RtXwOP0ZBoDvFbAoD72sESjVcD3NUTSqitVwBVppm7hklTA+pWdOTFIVMASCH8lmKRTwIRV\u002foo\u002fYFPA6eQm7HQNU8CWwoRr4KJSwLFk1kFYXVLAsWTWQVjdVMBupEUfkp1UwHytNQYR+VPAz8npPiR3U8DPyek+JPdVwBkbOmL9m1XAL9Mdg5VNVcB\u002fcMENsx5VwKsnvtT+h1TApSAo31c8VMDvn31LyJ5TwIYUD6uk71LAVP4ZMB+gUsBU\u002fhkwHyBVwN\u002fSlablvlTA39KVpuU+V8Df0pWm5b5ZwN\u002fSlablPlzA1F\u002f9f6q7W8BX8CvEuOFawFfwK8S4YV3AV\u002fArxLjhX8DzG4QyvrtewNNEMJlJRV3A00QwmUnFX8BqIpjMpCJhwBfnja3Y3GDAtorwRfuuYMA="},"type":"scatter"},{"line":{"color":"#8a8f9c"},"mode":"lines","name":"Player prop","x":["2025-10-27T00:00:00.000000","2025-10-28T00:00:00.000000","2025-10-29T00:00:00.000000","2025-10-30T00:00:00.000000","2025-10-31T00:00:00.000000","2025-11-01T00:00:00.000000","2025-11-02T00:00:00.000000","2025-11-03T00:00:00.000000","2025-11-04T00:00:00.000000","2025-11-05T00:00:00.000000","2025-11-06T00:00:00.000000","2025-11-07T00:00:00.000000","2025-11-08T00:00:00.000000","2025-11-09T00:00:00.000000","2025-11-10T00:00:00.000000","2025-11-11T00:00:00.000000","2025-11-12T00:00:00.000000","2025-11-13T00:00:00.000000","2025-11-14T00:00:00.000000","2025-11-15T00:00:00.000000","2025-11-16T00:00:00.000000","2025-11-17T00:00:00.000000","2025-11-18T00:00:00.000000","2025-11-19T00:00:00.000000","2025-11-20T00:00:00.000000","2025-11-21T00:00:00.000000","2025-11-22T00:00:00.000000","2025-11-23T00:00:00.000000","2025-11-24T00:00:00.000000","2025-11-25T00:00:00.000000","2025-11-26T00:00:00.000000","2025-11-28T00:00:00.000000","2025-11-29T00:00:00.000000","2025-11-30T00:00:00.000000","2025-12-01T00:00:00.000000","2025-12-02T00:00:00.000000","2025-12-03T00:00:00.000000","2025-12-04T00:00:00.000000","2025-12-05T00:00:00.000000","2025-12-06T00:00:00.000000","2025-12-07T00:00:00.000000","2025-12-08T00:00:00.000000","2025-12-09T00:00:00.000000","2025-12-10T00:00:00.000000","2025-12-11T00:00:00.000000","2025-12-12T00:00:00.000000","2025-12-13T00:00:00.000000","2025-12-14T00:00:00.000000","2025-12-15T00:00:00.000000","2025-12-16T00:00:00.000000","2025-12-17T00:00:00.000000","2025-12-18T00:00:00.000000","2025-12-19T00:00:00.000000","2025-12-20T00:00:00.000000","2025-12-21T00:00:00.000000","2025-12-22T00:00:00.000000","2025-12-23T00:00:00.000000","2025-12-25T00:00:00.000000","2025-12-26T00:00:00.000000","2025-12-27T00:00:00.000000","2025-12-28T00:00:00.000000","2025-12-29T00:00:00.000000","2025-12-30T00:00:00.000000","2025-12-31T00:00:00.000000","2026-01-01T00:00:00.000000","2026-01-02T00:00:00.000000","2026-01-03T00:00:00.000000","2026-01-04T00:00:00.000000","2026-01-05T00:00:00.000000","2026-01-06T00:00:00.000000","2026-01-07T00:00:00.000000","2026-01-08T00:00:00.000000","2026-01-09T00:00:00.000000","2026-01-10T00:00:00.000000","2026-01-11T00:00:00.000000","2026-01-12T00:00:00.000000","2026-01-13T00:00:00.000000","2026-01-14T00:00:00.000000","2026-01-15T00:00:00.000000","2026-01-16T00:00:00.000000","2026-01-17T00:00:00.000000","2026-01-18T00:00:00.000000","2026-01-19T00:00:00.000000","2026-01-20T00:00:00.000000","2026-01-21T00:00:00.000000","2026-01-22T00:00:00.000000","2026-01-23T00:00:00.000000","2026-01-24T00:00:00.000000","2026-01-25T00:00:00.000000","2026-01-26T00:00:00.000000","2026-01-27T00:00:00.000000","2026-01-28T00:00:00.000000","2026-01-29T00:00:00.000000","2026-01-30T00:00:00.000000","2026-01-31T00:00:00.000000","2026-02-01T00:00:00.000000","2026-02-02T00:00:00.000000","2026-02-03T00:00:00.000000","2026-02-04T00:00:00.000000","2026-02-05T00:00:00.000000","2026-02-06T00:00:00.000000","2026-02-07T00:00:00.000000","2026-02-08T00:00:00.000000","2026-02-09T00:00:00.000000","2026-02-10T00:00:00.000000","2026-02-11T00:00:00.000000","2026-02-12T00:00:00.000000","2026-02-19T00:00:00.000000","2026-02-20T00:00:00.000000","2026-02-21T00:00:00.000000","2026-02-22T00:00:00.000000","2026-02-23T00:00:00.000000","2026-02-24T00:00:00.000000","2026-02-25T00:00:00.000000","2026-02-26T00:00:00.000000","2026-02-27T00:00:00.000000","2026-02-28T00:00:00.000000","2026-03-01T00:00:00.000000","2026-03-02T00:00:00.000000","2026-03-03T00:00:00.000000","2026-03-04T00:00:00.000000","2026-03-05T00:00:00.000000","2026-03-06T00:00:00.000000","2026-03-07T00:00:00.000000","2026-03-08T00:00:00.000000","2026-03-09T00:00:00.000000","2026-03-10T00:00:00.000000","2026-03-11T00:00:00.000000","2026-03-12T00:00:00.000000","2026-03-13T00:00:00.000000","2026-03-14T00:00:00.000000","2026-03-15T00:00:00.000000","2026-03-16T00:00:00.000000","2026-03-17T00:00:00.000000","2026-03-18T00:00:00.000000","2026-03-19T00:00:00.000000","2026-03-20T00:00:00.000000","2026-03-21T00:00:00.000000","2026-03-22T00:00:00.000000","2026-03-23T00:00:00.000000","2026-03-24T00:00:00.000000","2026-03-25T00:00:00.000000","2026-03-26T00:00:00.000000","2026-03-27T00:00:00.000000","2026-03-28T00:00:00.000000","2026-03-29T00:00:00.000000","2026-03-30T00:00:00.000000","2026-03-31T00:00:00.000000","2026-04-01T00:00:00.000000","2026-04-02T00:00:00.000000","2026-04-03T00:00:00.000000","2026-04-04T00:00:00.000000","2026-04-05T00:00:00.000000","2026-04-06T00:00:00.000000","2026-04-07T00:00:00.000000","2026-04-08T00:00:00.000000","2026-04-09T00:00:00.000000","2026-04-10T00:00:00.000000","2026-04-12T00:00:00.000000","2026-04-14T00:00:00.000000","2026-04-15T00:00:00.000000","2026-04-17T00:00:00.000000","2026-04-18T00:00:00.000000","2026-04-19T00:00:00.000000","2026-04-20T00:00:00.000000","2026-04-21T00:00:00.000000","2026-04-22T00:00:00.000000","2026-04-23T00:00:00.000000","2026-04-24T00:00:00.000000","2026-04-25T00:00:00.000000","2026-04-26T00:00:00.000000","2026-04-27T00:00:00.000000","2026-04-28T00:00:00.000000","2026-04-29T00:00:00.000000","2026-04-30T00:00:00.000000","2026-05-01T00:00:00.000000","2026-05-02T00:00:00.000000","2026-05-03T00:00:00.000000","2026-05-04T00:00:00.000000","2026-05-05T00:00:00.000000","2026-05-06T00:00:00.000000","2026-05-07T00:00:00.000000","2026-05-08T00:00:00.000000","2026-05-09T00:00:00.000000","2026-05-10T00:00:00.000000","2026-05-11T00:00:00.000000","2026-05-12T00:00:00.000000","2026-05-13T00:00:00.000000","2026-05-15T00:00:00.000000","2026-05-17T00:00:00.000000","2026-05-18T00:00:00.000000","2026-05-19T00:00:00.000000","2026-05-20T00:00:00.000000","2026-05-21T00:00:00.000000","2026-05-22T00:00:00.000000","2026-05-23T00:00:00.000000","2026-05-24T00:00:00.000000","2026-05-25T00:00:00.000000","2026-05-26T00:00:00.000000","2026-05-28T00:00:00.000000","2026-05-30T00:00:00.000000","2026-06-03T00:00:00.000000","2026-06-05T00:00:00.000000","2026-06-08T00:00:00.000000","2026-06-10T00:00:00.000000","2026-06-13T00:00:00.000000","2026-10-25T00:00:00.000000","2026-10-26T00:00:00.000000","2026-10-27T00:00:00.000000","2026-10-28T00:00:00.000000","2026-10-29T00:00:00.000000","2026-10-30T00:00:00.000000","2026-10-31T00:00:00.000000","2026-11-01T00:00:00.000000","2026-11-02T00:00:00.000000","2026-11-04T00:00:00.000000","2026-11-05T00:00:00.000000","2026-11-06T00:00:00.000000","2026-11-07T00:00:00.000000","2026-11-08T00:00:00.000000","2026-11-09T00:00:00.000000","2026-11-10T00:00:00.000000","2026-11-11T00:00:00.000000","2026-11-12T00:00:00.000000","2026-11-13T00:00:00.000000","2026-11-14T00:00:00.000000","2026-11-15T00:00:00.000000","2026-11-16T00:00:00.000000","2026-11-17T00:00:00.000000","2026-11-18T00:00:00.000000","2026-11-19T00:00:00.000000","2026-11-20T00:00:00.000000","2026-11-21T00:00:00.000000","2026-11-22T00:00:00.000000","2026-11-23T00:00:00.000000","2026-11-24T00:00:00.000000","2026-11-25T00:00:00.000000","2026-11-27T00:00:00.000000","2026-11-28T00:00:00.000000","2026-11-29T00:00:00.000000","2026-11-30T00:00:00.000000","2026-12-01T00:00:00.000000","2026-12-02T00:00:00.000000","2026-12-03T00:00:00.000000","2026-12-04T00:00:00.000000","2026-12-05T00:00:00.000000","2026-12-06T00:00:00.000000","2026-12-07T00:00:00.000000","2026-12-08T00:00:00.000000","2026-12-10T00:00:00.000000","2026-12-11T00:00:00.000000","2026-12-12T00:00:00.000000","2026-12-13T00:00:00.000000"],"y":{"dtype":"f8","bdata":"t4ojWcfOCUCUYy4wYWsXQKRIPx2sXSJA4IZaD2qyKkBqiP+dkd4wQB1+uSwcmTVA1GbH8T2vN0CsAA8Z5ZA7QFJLQgkLbz9Ahsvvgh7nQEDiCtwkVoZDQC5CtbPPvkVAS3bP8mT+RkBLds\u002fyZP5BQJbsnuXJ\u002fDlApuFgJg\u002fFPkAxFeXQ30tBQDSZsZbE60NAaDJjLYnXPUBoMmMtidczQNBkxloSryNAAMxmTmk7xL8iNxD6UZMUQBzzz8B6LSJAnlG\u002fP6seLUDilFtNLJUxQJTbCez+YTdAbUGC5vm9PEBtQYLm+b0yQFoapPkULzhAXZQ+H5lOPEDfw97jVKdAQL6HvcepTjdAfA97j1OdKkAGwF6ZMyYxQBgAe2XOmBxAbcK+zjlBJkBoE\u002fZ1zgnyPxbDy2VtXhZA6jw0mpKhEcDgiJ0jwF3uP4C5\u002fwZxxBNAmecrMjbZI0Bh9WoJLqQuQIuPuFLePTNAFh9xpbx7IkBJdpdfgaQtQNoSaKQpJjNAwlC0ra6zN0CEoWhbXWcrQBCGom11nQ1A4ILnw7BYH0BA+jB4nk4BwDrHP8GiHPs\u002fGQfYp2ucIMDSIsr0sf4RwAAkBejYfK6\u002fJAXo2HweJMBQZ5561YcXwKgzT73qwy\u002fA1JmnXvXhOcAm0a02nqs1wBQ1iS5oQDDA1uTVHeeCKMBr8uqOc0E2wBaqA+ubIDLAnNFWQHJVKsDOaCsguSo3wGe0FZBclUDAZ7QVkFyVRcBntBWQXJVKwMx0g8WhFUjAzHSDxaEVTcBmusHi0ApRwGa6weLQilPAs\u002fonSymDUsCz+idLKQNVwIve02eaHlTArkDDHrX5UsC2RF4TSelRwC8QiTqlw1DAav3XN+n+TsBFvmvOytxMwP5u8A5G2krA\u002fm7wDkbaT8DJEz32gRlOwGu7jApUQUzACNT4nQwjS8AEavxOhhFQwN+7EHcbTk7AFwmnsCP9S8AVmVN6oFBKwNAg7Ir+4EjA0CDsiv7gTcDIjMBRn0RMwJv9OFiFFEvAKudylGIiScBrOjmSgfBHwOYY9CSWCEbA5hj0JJYIS8DN5+MTGuZJwNTmfD\u002fXzUfA1OZ8P9fNTMDuxWJr+KtKwO7FYmv4q0\u002fA92KxNfxVUsD3YrE1\u002fNVUwKRxgPYP5lPACz5sITy6UsBWWf9Z\u002fIpRwFZZ\u002f1n8ClTAVln\u002fWfyKVsCqjWfjtXNVwNLoZ6GKfFTABn\u002fRhH1mU8BN26dkq3ZSwNToOZ6VHlHAuVpZxj8TUMBvS7jGB6VOwDCyiEckdUzA7O1drhSBSsBSSmcWYslIwFJKZxZiyU3A\u002fkfI0jPFS8D\u002fI2TpmWJQwPGVCl56iE7AjSkMQK\u002fxTMDPpZow\u002ffFKwLr2MYQjQknAuvYxhCNCTsBCv8PjAO5MwDgBNFOS4UrAPC+5EXs+ScA8L7kRez5OwDJR44pElUzAmahxRaLKUMD5Js3xMQ1QwKQ5OklHW07A0hydpKOtUcA\u002fM+OQiZ1QwEI5DcaMQU\u002fAhifhOXEiTcB45b\u002fv5hVLwMgVHdXKS0nAyBUd1cpLTsCYFo\u002fn2kJMwPhgZLltRUrAwAhGNNPXR8Ae5JQMJp5FwB7klAwmnkrAqafncRu6SMCpp+dxG7pNwLPlfTGWEUzAptl2QOAlSsAmB0dkBsBIwATFyBxzPkfANOGOrs7\u002fRcBOmMhsX5dEwGWmqz\u002f3ckPAxyLkBlVWQcA8FnYmoiBAwD\u002fYggD9BT3AceVdXgAEOcB\u002fg0Hc00o2wMRzyKpoBzHA1\u002fOPv8zjKcDs+cdf5vE2wERkmZlKJDLAunanNdaLL8Bzqo\u002f\u002fdEEowIBacsxu2SHAQC05ZrfsMsBNCyOAN6owwE0LI4A3qjrANNkmTGZpN8CabBMms7RAwJcG42AjzT7AcSVh4RjCO8CHNRxafGk5wHg1wEauLjfAvBpgI1eXQMC8GmAjV5dFwGlBhIP1JUTArE1XU4z4QsAFojO7LIxBwOjRkNNFCEDA\u002fkCyzgEpPcB\u002fIFnngJRDwD8M7QeadkLARf19SetXQcCiTb3oFz5AwKJNvegXPkXAesdjsq8XRMAOypH8njBDwMELt79tD0LAyTnO3\u002fceQcBM7bo+eOw\u002fwHy5pwxgDz7AreSpF1KyO8D83sdStlw5wMQjM9n7GTbAG\u002fc0sSzUM8Bihx8HL24xwFkDIsK1rCzAyqqVpm0qJcCgD9PlyNQcwOjDdDkyNTHAxQuJIjvvK8Cm5f9O8kUnwA0any+EEiDAXixr2+3WFMAkIYOOvkz2v0KCgF\u002fRPvQ\u002fuO8P1CV4IcAQSjpjgPsTwAglnTHA\u002fS3AhJLOGOD+OMBCSWcMcH9BwAefcBlfcz7A+AvvSbD8OcBCPDaB2oQ2wIh8LW0v4zHApdFCrOwjK8DEfIxSqgMgwEAm9bnbtQbA1CxpsmFdBUCWacsmT1EdwLwh7ChbQfu\u002fbocNtoF4BEDTVDPfO3EdQDjpmmPhnSdAtAqsnMbOMEDQKrByGjsbQGCqnxrLiQnARPfXPINmAUBeBJRhvkwfwPzM8c2g9gHAP3N8M6h9KMDqAL+zEhwbwMxm\u002fKfHcgXALL6UpfxiA0CJAyZSN2ceQO74s1uRMQPA4MnQXjPWCEAQm5dQ5pQbwNhcHOOrGve\u002fm4tjfFXjJsDOxTG+qnE1wC6VZNNIwy7Aku+jRU9JJ8DJ99Gip6Q1wMn30aKnpD\u002fA5Pto0VPSRMA="},"type":"scatter"}],                        {"template":{"data":{"histogram2dcontour":[{"type":"histogram2dcontour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"choropleth":[{"type":"choropleth","colorbar":{"outlinewidth":0,"ticks":""}}],"histogram2d":[{"type":"histogram2d","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"heatmap":[{"type":"heatmap","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"contourcarpet":[{"type":"contourcarpet","colorbar":{"outlinewidth":0,"ticks":""}}],"contour":[{"type":"contour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"surface":[{"type":"surface","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"mesh3d":[{"type":"mesh3d","colorbar":{"outlinewidth":0,"ticks":""}}],"scatter":[{"fillpattern":{"fillmode":"overlay","size":10,"solidity":0.2},"type":"scatter"}],"parcoords":[{"type":"parcoords","line":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolargl":[{"type":"scatterpolargl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"bar":[{"error_x":{"color":"#2a3f5f"},"error_y":{"color":"#2a3f5f"},"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"bar"}],"scattergeo":[{"type":"scattergeo","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolar":[{"type":"scatterpolar","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"histogram":[{"marker":{"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"histogram"}],"scattergl":[{"type":"scattergl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatter3d":[{"type":"scatter3d","line":{"colorbar":{"outlinewidth":0,"ticks":""}},"marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattermap":[{"type":"scattermap","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterternary":[{"type":"scatterternary","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattercarpet":[{"type":"scattercarpet","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"carpet":[{"aaxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"baxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"type":"carpet"}],"table":[{"cells":{"fill":{"color":"#EBF0F8"},"line":{"color":"white"}},"header":{"fill":{"color":"#C8D4E3"},"line":{"color":"white"}},"type":"table"}],"barpolar":[{"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"barpolar"}],"pie":[{"automargin":true,"type":"pie"}]},"layout":{"autotypenumbers":"strict","colorway":["#636efa","#EF553B","#00cc96","#ab63fa","#FFA15A","#19d3f3","#FF6692","#B6E880","#FF97FF","#FECB52"],"font":{"color":"#2a3f5f"},"hovermode":"closest","hoverlabel":{"align":"left"},"paper_bgcolor":"white","plot_bgcolor":"#E5ECF6","polar":{"bgcolor":"#E5ECF6","angularaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"radialaxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"ternary":{"bgcolor":"#E5ECF6","aaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"baxis":{"gridcolor":"white","linecolor":"white","ticks":""},"caxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"coloraxis":{"colorbar":{"outlinewidth":0,"ticks":""}},"colorscale":{"sequential":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"sequentialminus":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"diverging":[[0,"#8e0152"],[0.1,"#c51b7d"],[0.2,"#de77ae"],[0.3,"#f1b6da"],[0.4,"#fde0ef"],[0.5,"#f7f7f7"],[0.6,"#e6f5d0"],[0.7,"#b8e186"],[0.8,"#7fbc41"],[0.9,"#4d9221"],[1,"#276419"]]},"xaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"yaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"scene":{"xaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"yaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"zaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2}},"shapedefaults":{"line":{"color":"#2a3f5f"}},"annotationdefaults":{"arrowcolor":"#2a3f5f","arrowhead":0,"arrowwidth":1},"geo":{"bgcolor":"white","landcolor":"#E5ECF6","subunitcolor":"white","showland":true,"showlakes":true,"lakecolor":"white"},"title":{"x":0.05}}},"shapes":[{"line":{"color":"#8a8f9c","dash":"dot"},"type":"line","x0":0,"x1":1,"xref":"x domain","y0":0,"y1":0,"yref":"y"}],"yaxis":{"title":{"text":"Cumulative P&L ($, $10 per pick)"},"tickprefix":"$","gridcolor":"rgba(125,132,150,.18)","zerolinecolor":"rgba(125,132,150,.3)"},"margin":{"l":48,"r":16,"t":28,"b":40},"font":{"family":"Inter, system-ui, sans-serif","size":12,"color":"#7d8496"},"legend":{"orientation":"h","y":1.12,"x":0},"height":340,"paper_bgcolor":"rgba(0,0,0,0)","plot_bgcolor":"rgba(0,0,0,0)","xaxis":{"gridcolor":"rgba(125,132,150,.18)","zerolinecolor":"rgba(125,132,150,.3)"}},                        {"displayModeBar": false, "responsive": true}                    )                };            </script>        </div><h4>2025-26</h4><table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Pick type</th>
+      <th>Picks</th>
+      <th>Hits</th>
+      <th>Hit rate</th>
+      <th>Avg model prob</th>
+      <th>Staked</th>
+      <th>P&amp;L</th>
+      <th>ROI</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Mixed parlay</td>
+      <td>184</td>
+      <td>106</td>
+      <td>57.6%</td>
+      <td>58.2%</td>
+      <td>$1,840</td>
+      <td>$-21.82</td>
+      <td>-1.2%</td>
+    </tr>
+    <tr>
+      <td>Moneyline</td>
+      <td>206</td>
+      <td>159</td>
+      <td>77.2%</td>
+      <td>79.2%</td>
+      <td>$2,060</td>
+      <td>$-62.86</td>
+      <td>-3.1%</td>
+    </tr>
+    <tr>
+      <td>Player prop</td>
+      <td>206</td>
+      <td>150</td>
+      <td>72.8%</td>
+      <td>72.7%</td>
+      <td>$2,060</td>
+      <td>$-7.21</td>
+      <td>-0.3%</td>
+    </tr>
+    <tr>
+      <td>All</td>
+      <td>596</td>
+      <td>415</td>
+      <td>69.6%</td>
+      <td>70.5%</td>
+      <td>$5,960</td>
+      <td>$-91.89</td>
+      <td>-1.5%</td>
+    </tr>
+  </tbody>
+</table><h4>2026-27</h4><table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Pick type</th>
+      <th>Picks</th>
+      <th>Hits</th>
+      <th>Hit rate</th>
+      <th>Avg model prob</th>
+      <th>Staked</th>
+      <th>P&amp;L</th>
+      <th>ROI</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Mixed parlay</td>
+      <td>46</td>
+      <td>21</td>
+      <td>45.7%</td>
+      <td>54.7%</td>
+      <td>$460</td>
+      <td>$-86.70</td>
+      <td>-18.8%</td>
+    </tr>
+    <tr>
+      <td>Moneyline</td>
+      <td>47</td>
+      <td>33</td>
+      <td>70.2%</td>
+      <td>81.7%</td>
+      <td>$470</td>
+      <td>$-70.61</td>
+      <td>-15.0%</td>
+    </tr>
+    <tr>
+      <td>Player prop</td>
+      <td>47</td>
+      <td>30</td>
+      <td>63.8%</td>
+      <td>67.6%</td>
+      <td>$470</td>
+      <td>$-34.44</td>
+      <td>-7.3%</td>
+    </tr>
+    <tr>
+      <td>All</td>
+      <td>140</td>
+      <td>84</td>
+      <td>60.0%</td>
+      <td>68.1%</td>
+      <td>$1,400</td>
+      <td>$-191.74</td>
+      <td>-13.7%</td>
+    </tr>
+  </tbody>
+</table></section><section id="matchups"><h2>Matchups</h2><p class="sub">Pregame team efficiency, rest and model brief for upcoming games</p>
+<p class="cap">In the app you pick a game from a dropdown. Here every game for the next 48 hours is
+listed; open one to see its brief and team numbers. The brief is written by a fixed template from
+the model's numbers only, with no outside facts.</p>
+<div class="note">Injuries: not shown. No free, reliable injury feed is reachable from this app's
+data source, so player projections assume the player plays.</div>
+<details class="game" open><summary><b>TOR @ CHA</b>
+<span class="muted">Mon Dec 14, 7:00 PM ET</span><span class="pill">CHA 46.4%</span></summary>
+<div class="brief"><p><b>TOR @ CHA.</b> The model gives TOR a coin flip: 54% to win in CHA&#x27;s building (fair odds -115). CHA scores 106.2 and allows 112.9 points per 100 possessions (net -6.7), has a -2.6 net rating over its last 10, and comes in with 2 days&#x27; rest. TOR scores 113.3 and allows 112.5 points per 100 possessions (net +0.8), has a +2.2 net rating over its last 10, and comes in on the second night of a back-to-back. The two teams&#x27; average pace is 98.8 possessions per game, and the Elo gap is 72 points in TOR&#x27;s favor. Top scoring projections, if they play: Scottie Barnes (TOR) 25.5 pts, 80% range 16-36; RJ Barrett (TOR) 19.9 pts, 80% range 11-30. Upset chance for CHA: 46%.</p></div><table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Team</th>
+      <th>Off rating</th>
+      <th>Def rating</th>
+      <th>Net rating</th>
+      <th>Net, last 10</th>
+      <th>Pace</th>
+      <th>Elo</th>
+      <th>Days rest</th>
+      <th>Back-to-back</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>TOR</td>
+      <td>113.3</td>
+      <td>112.5</td>
+      <td>+0.8</td>
+      <td>+2.2</td>
+      <td>100.0</td>
+      <td>1501</td>
+      <td>1</td>
+      <td>Yes</td>
+    </tr>
+    <tr>
+      <td>CHA</td>
+      <td>106.2</td>
+      <td>112.9</td>
+      <td>-6.7</td>
+      <td>-2.6</td>
+      <td>97.6</td>
+      <td>1429</td>
+      <td>2</td>
+      <td>No</td>
+    </tr>
+  </tbody>
+</table></details><details class="game"><summary><b>BKN @ DET</b>
+<span class="muted">Mon Dec 14, 7:00 PM ET</span><span class="pill">DET 79.4%</span></summary>
+<div class="brief"><p><b>BKN @ DET.</b> The model gives DET a strong edge: 79% to win in DET&#x27;s building (fair odds -386). DET scores 111.3 and allows 107.1 points per 100 possessions (net +4.2), has a +1.8 net rating over its last 10, and comes in on the second night of a back-to-back. BKN scores 110.4 and allows 115.4 points per 100 possessions (net -5.0), has a -1.7 net rating over its last 10, and comes in on the second night of a back-to-back. The two teams&#x27; average pace is 100.3 possessions per game, and the Elo gap is 246 points in DET&#x27;s favor. Top scoring projections, if they play: Julius Randle (BKN) 20.8 pts, 80% range 11-31; Daniss Jenkins (DET) 15.5 pts, 80% range 8-25. Upset chance for BKN: 21%.</p></div><table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Team</th>
+      <th>Off rating</th>
+      <th>Def rating</th>
+      <th>Net rating</th>
+      <th>Net, last 10</th>
+      <th>Pace</th>
+      <th>Elo</th>
+      <th>Days rest</th>
+      <th>Back-to-back</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>BKN</td>
+      <td>110.4</td>
+      <td>115.4</td>
+      <td>-5.0</td>
+      <td>-1.7</td>
+      <td>100.8</td>
+      <td>1366</td>
+      <td>1</td>
+      <td>Yes</td>
+    </tr>
+    <tr>
+      <td>DET</td>
+      <td>111.3</td>
+      <td>107.1</td>
+      <td>+4.2</td>
+      <td>+1.8</td>
+      <td>99.8</td>
+      <td>1612</td>
+      <td>1</td>
+      <td>Yes</td>
+    </tr>
+  </tbody>
+</table></details><details class="game"><summary><b>PHI @ ORL</b>
+<span class="muted">Mon Dec 14, 7:00 PM ET</span><span class="pill">ORL 58.6%</span></summary>
+<div class="brief"><p><b>PHI @ ORL.</b> The model gives ORL a slight edge: 59% to win in ORL&#x27;s building (fair odds -142). ORL scores 110.1 and allows 110.7 points per 100 possessions (net -0.6), has a +2.0 net rating over its last 10, and comes in with 2 days&#x27; rest. PHI scores 111.5 and allows 111.6 points per 100 possessions (net -0.0), has a -3.6 net rating over its last 10, and comes in with 2 days&#x27; rest. The two teams&#x27; average pace is 99.6 possessions per game, and the Elo gap is 14 points in ORL&#x27;s favor. Top scoring projections, if they play: Tyrese Maxey (PHI) 25.1 pts, 80% range 15-36; Franz Wagner (ORL) 23.1 pts, 80% range 13-34. Upset chance for PHI: 41%.</p></div><table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Team</th>
+      <th>Off rating</th>
+      <th>Def rating</th>
+      <th>Net rating</th>
+      <th>Net, last 10</th>
+      <th>Pace</th>
+      <th>Elo</th>
+      <th>Days rest</th>
+      <th>Back-to-back</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>PHI</td>
+      <td>111.5</td>
+      <td>111.6</td>
+      <td>-0.0</td>
+      <td>-3.6</td>
+      <td>100.2</td>
+      <td>1530</td>
+      <td>2</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>ORL</td>
+      <td>110.1</td>
+      <td>110.7</td>
+      <td>-0.6</td>
+      <td>+2.0</td>
+      <td>98.9</td>
+      <td>1543</td>
+      <td>2</td>
+      <td>No</td>
+    </tr>
+  </tbody>
+</table></details><details class="game"><summary><b>WSH @ BOS</b>
+<span class="muted">Mon Dec 14, 7:30 PM ET</span><span class="pill">BOS 84.2%</span></summary>
+<div class="brief"><p><b>WSH @ BOS.</b> The model gives BOS a strong edge: 84% to win in BOS&#x27;s building (fair odds -534). BOS scores 112.2 and allows 104.4 points per 100 possessions (net +7.8), has a +5.4 net rating over its last 10, and comes in on the second night of a back-to-back. WSH scores 108.6 and allows 113.8 points per 100 possessions (net -5.2), has a -2.4 net rating over its last 10, and comes in with 2 days&#x27; rest. The two teams&#x27; average pace is 99.8 possessions per game, and the Elo gap is 351 points in BOS&#x27;s favor. Top scoring projections, if they play: Jayson Tatum (BOS) 24.6 pts, 80% range 15-35; Anthony Davis (WSH) 21.7 pts, 80% range 12-32. Upset chance for WSH: 16%.</p></div><table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Team</th>
+      <th>Off rating</th>
+      <th>Def rating</th>
+      <th>Net rating</th>
+      <th>Net, last 10</th>
+      <th>Pace</th>
+      <th>Elo</th>
+      <th>Days rest</th>
+      <th>Back-to-back</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>WSH</td>
+      <td>108.6</td>
+      <td>113.8</td>
+      <td>-5.2</td>
+      <td>-2.4</td>
+      <td>100.8</td>
+      <td>1330</td>
+      <td>2</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>BOS</td>
+      <td>112.2</td>
+      <td>104.4</td>
+      <td>+7.8</td>
+      <td>+5.4</td>
+      <td>98.8</td>
+      <td>1680</td>
+      <td>1</td>
+      <td>Yes</td>
+    </tr>
+  </tbody>
+</table></details><details class="game"><summary><b>MIA @ CHI</b>
+<span class="muted">Mon Dec 14, 8:00 PM ET</span><span class="pill">CHI 27.4%</span></summary>
+<div class="brief"><p><b>MIA @ CHI.</b> The model gives MIA a strong edge: 73% to win in CHI&#x27;s building (fair odds -265). CHI scores 110.1 and allows 114.6 points per 100 possessions (net -4.5), has a -0.9 net rating over its last 10, and comes in on the second night of a back-to-back. MIA scores 114.3 and allows 112.1 points per 100 possessions (net +2.2), has a +4.0 net rating over its last 10, and comes in with 2 days&#x27; rest. The two teams&#x27; average pace is 103.6 possessions per game, and the Elo gap is 158 points in MIA&#x27;s favor. Top scoring projections, if they play: Giannis Antetokounmpo (MIA) 27.9 pts, 80% range 18-38; Bam Adebayo (MIA) 20.3 pts, 80% range 12-30. Upset chance for CHI: 27%.</p></div><table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Team</th>
+      <th>Off rating</th>
+      <th>Def rating</th>
+      <th>Net rating</th>
+      <th>Net, last 10</th>
+      <th>Pace</th>
+      <th>Elo</th>
+      <th>Days rest</th>
+      <th>Back-to-back</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>MIA</td>
+      <td>114.3</td>
+      <td>112.1</td>
+      <td>+2.2</td>
+      <td>+4.0</td>
+      <td>103.4</td>
+      <td>1572</td>
+      <td>2</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>CHI</td>
+      <td>110.1</td>
+      <td>114.6</td>
+      <td>-4.5</td>
+      <td>-0.9</td>
+      <td>103.7</td>
+      <td>1414</td>
+      <td>1</td>
+      <td>Yes</td>
+    </tr>
+  </tbody>
+</table></details><details class="game"><summary><b>MIL @ DAL</b>
+<span class="muted">Mon Dec 14, 8:00 PM ET</span><span class="pill">DAL 78.5%</span></summary>
+<div class="brief"><p><b>MIL @ DAL.</b> The model gives DAL a strong edge: 79% to win in DAL&#x27;s building (fair odds -365). DAL scores 111.2 and allows 110.6 points per 100 possessions (net +0.6), has a +0.9 net rating over its last 10, and comes in with 4 days&#x27; rest. MIL scores 108.5 and allows 117.8 points per 100 possessions (net -9.3), has a -4.8 net rating over its last 10, and comes in with 2 days&#x27; rest. The two teams&#x27; average pace is 101.6 possessions per game, and the Elo gap is 160 points in DAL&#x27;s favor. Top scoring projections, if they play: Cooper Flagg (DAL) 25.2 pts, 80% range 15-36; Tyler Herro (MIL) 21.6 pts, 80% range 12-32. Upset chance for MIL: 21%.</p></div><table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Team</th>
+      <th>Off rating</th>
+      <th>Def rating</th>
+      <th>Net rating</th>
+      <th>Net, last 10</th>
+      <th>Pace</th>
+      <th>Elo</th>
+      <th>Days rest</th>
+      <th>Back-to-back</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>MIL</td>
+      <td>108.5</td>
+      <td>117.8</td>
+      <td>-9.3</td>
+      <td>-4.8</td>
+      <td>101.8</td>
+      <td>1331</td>
+      <td>2</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>DAL</td>
+      <td>111.2</td>
+      <td>110.6</td>
+      <td>+0.6</td>
+      <td>+0.9</td>
+      <td>101.4</td>
+      <td>1491</td>
+      <td>4</td>
+      <td>No</td>
+    </tr>
+  </tbody>
+</table></details><details class="game"><summary><b>GS @ MEM</b>
+<span class="muted">Mon Dec 14, 8:00 PM ET</span><span class="pill">MEM 64.5%</span></summary>
+<div class="brief"><p><b>GS @ MEM.</b> The model gives MEM a clear edge: 65% to win in MEM&#x27;s building (fair odds -182). MEM scores 114.6 and allows 108.2 points per 100 possessions (net +6.4), has a +2.0 net rating over its last 10, and comes in with 2 days&#x27; rest. GS scores 111.4 and allows 110.8 points per 100 possessions (net +0.7), has a -1.4 net rating over its last 10, and comes in with 2 days&#x27; rest. The two teams&#x27; average pace is 100.9 possessions per game, and the Elo gap is 22 points in MEM&#x27;s favor. Top scoring projections, if they play: Stephen Curry (GS) 28.8 pts, 80% range 19-39; Yaxel Lendeborg (GS) 18.2 pts, 80% range 10-28. Upset chance for GS: 35%.</p></div><table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Team</th>
+      <th>Off rating</th>
+      <th>Def rating</th>
+      <th>Net rating</th>
+      <th>Net, last 10</th>
+      <th>Pace</th>
+      <th>Elo</th>
+      <th>Days rest</th>
+      <th>Back-to-back</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>GS</td>
+      <td>111.4</td>
+      <td>110.8</td>
+      <td>+0.7</td>
+      <td>-1.4</td>
+      <td>101.2</td>
+      <td>1494</td>
+      <td>2</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>MEM</td>
+      <td>114.6</td>
+      <td>108.2</td>
+      <td>+6.4</td>
+      <td>+2.0</td>
+      <td>100.5</td>
+      <td>1516</td>
+      <td>2</td>
+      <td>No</td>
+    </tr>
+  </tbody>
+</table></details><details class="game"><summary><b>NY @ HOU</b>
+<span class="muted">Mon Dec 14, 8:30 PM ET</span><span class="pill">HOU 58.5%</span></summary>
+<div class="brief"><p><b>NY @ HOU.</b> The model gives HOU a slight edge: 58% to win in HOU&#x27;s building (fair odds -141). HOU scores 118.2 and allows 110.3 points per 100 possessions (net +7.9), has a +7.5 net rating over its last 10, and comes in on the second night of a back-to-back. NY scores 111.4 and allows 108.5 points per 100 possessions (net +2.9), has a -1.0 net rating over its last 10, and comes in with 2 days&#x27; rest. The two teams&#x27; average pace is 99.1 possessions per game, and the Elo gap is 32 points in HOU&#x27;s favor. Top scoring projections, if they play: Jalen Brunson (NY) 25.0 pts, 80% range 15-36; Kevin Durant (HOU) 22.5 pts, 80% range 13-33. Upset chance for NY: 42%.</p></div><table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Team</th>
+      <th>Off rating</th>
+      <th>Def rating</th>
+      <th>Net rating</th>
+      <th>Net, last 10</th>
+      <th>Pace</th>
+      <th>Elo</th>
+      <th>Days rest</th>
+      <th>Back-to-back</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>NY</td>
+      <td>111.4</td>
+      <td>108.5</td>
+      <td>+2.9</td>
+      <td>-1.0</td>
+      <td>98.6</td>
+      <td>1605</td>
+      <td>2</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>HOU</td>
+      <td>118.2</td>
+      <td>110.3</td>
+      <td>+7.9</td>
+      <td>+7.5</td>
+      <td>99.6</td>
+      <td>1637</td>
+      <td>1</td>
+      <td>Yes</td>
+    </tr>
+  </tbody>
+</table></details><details class="game"><summary><b>ATL @ PHX</b>
+<span class="muted">Mon Dec 14, 9:00 PM ET</span><span class="pill">PHX 38.7%</span></summary>
+<div class="brief"><p><b>ATL @ PHX.</b> The model gives ATL a slight edge: 61% to win in PHX&#x27;s building (fair odds -159). PHX scores 111.8 and allows 114.5 points per 100 possessions (net -2.7), has a -3.8 net rating over its last 10, and comes in with 2 days&#x27; rest. ATL scores 110.5 and allows 108.0 points per 100 possessions (net +2.5), has a +3.3 net rating over its last 10, and comes in with 2 days&#x27; rest. The two teams&#x27; average pace is 101.9 possessions per game, and the Elo gap is 112 points in ATL&#x27;s favor. Top scoring projections, if they play: Devin Booker (PHX) 24.4 pts, 80% range 14-35; Nickeil Alexander-Walker (ATL) 20.9 pts, 80% range 11-31. Upset chance for PHX: 39%.</p></div><table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Team</th>
+      <th>Off rating</th>
+      <th>Def rating</th>
+      <th>Net rating</th>
+      <th>Net, last 10</th>
+      <th>Pace</th>
+      <th>Elo</th>
+      <th>Days rest</th>
+      <th>Back-to-back</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>ATL</td>
+      <td>110.5</td>
+      <td>108.0</td>
+      <td>+2.5</td>
+      <td>+3.3</td>
+      <td>103.5</td>
+      <td>1575</td>
+      <td>2</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>PHX</td>
+      <td>111.8</td>
+      <td>114.5</td>
+      <td>-2.7</td>
+      <td>-3.8</td>
+      <td>100.3</td>
+      <td>1463</td>
+      <td>2</td>
+      <td>No</td>
+    </tr>
+  </tbody>
+</table></details><details class="game"><summary><b>MIN @ UTAH</b>
+<span class="muted">Mon Dec 14, 9:00 PM ET</span><span class="pill">UTAH 22.3%</span></summary>
+<div class="brief"><p><b>MIN @ UTAH.</b> The model gives MIN a strong edge: 78% to win in UTAH&#x27;s building (fair odds -349). UTAH scores 108.0 and allows 112.7 points per 100 possessions (net -4.7), has a -1.8 net rating over its last 10, and comes in with 2 days&#x27; rest. MIN scores 113.0 and allows 105.2 points per 100 possessions (net +7.8), has a +5.8 net rating over its last 10, and comes in with 2 days&#x27; rest. The two teams&#x27; average pace is 102.4 possessions per game, and the Elo gap is 261 points in MIN&#x27;s favor. Top scoring projections, if they play: Lauri Markkanen (UTAH) 20.4 pts, 80% range 10-31; Keyonte George (UTAH) 20.3 pts, 80% range 10-31. Upset chance for UTAH: 22%.</p></div><table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Team</th>
+      <th>Off rating</th>
+      <th>Def rating</th>
+      <th>Net rating</th>
+      <th>Net, last 10</th>
+      <th>Pace</th>
+      <th>Elo</th>
+      <th>Days rest</th>
+      <th>Back-to-back</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>MIN</td>
+      <td>113.0</td>
+      <td>105.2</td>
+      <td>+7.8</td>
+      <td>+5.8</td>
+      <td>102.3</td>
+      <td>1626</td>
+      <td>2</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>UTAH</td>
+      <td>108.0</td>
+      <td>112.7</td>
+      <td>-4.7</td>
+      <td>-1.8</td>
+      <td>102.5</td>
+      <td>1365</td>
+      <td>2</td>
+      <td>No</td>
+    </tr>
+  </tbody>
+</table></details><details class="game"><summary><b>NO @ LAL</b>
+<span class="muted">Mon Dec 14, 10:00 PM ET</span><span class="pill">LAL 85.2%</span></summary>
+<div class="brief"><p><b>NO @ LAL.</b> The model gives LAL a strong edge: 85% to win in LAL&#x27;s building (fair odds -574). LAL scores 114.8 and allows 110.2 points per 100 possessions (net +4.7), has a +1.4 net rating over its last 10, and comes in with 4 days&#x27; rest. NO scores 109.8 and allows 114.8 points per 100 possessions (net -5.0), has a -2.0 net rating over its last 10, and comes in on the second night of a back-to-back. The two teams&#x27; average pace is 103.0 possessions per game, and the Elo gap is 240 points in LAL&#x27;s favor. Top scoring projections, if they play: Austin Reaves (LAL) 24.5 pts, 80% range 15-35; Zion Williamson (NO) 22.2 pts, 80% range 12-33. Upset chance for NO: 15%.</p></div><table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Team</th>
+      <th>Off rating</th>
+      <th>Def rating</th>
+      <th>Net rating</th>
+      <th>Net, last 10</th>
+      <th>Pace</th>
+      <th>Elo</th>
+      <th>Days rest</th>
+      <th>Back-to-back</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>NO</td>
+      <td>109.8</td>
+      <td>114.8</td>
+      <td>-5.0</td>
+      <td>-2.0</td>
+      <td>104.3</td>
+      <td>1364</td>
+      <td>1</td>
+      <td>Yes</td>
+    </tr>
+    <tr>
+      <td>LAL</td>
+      <td>114.8</td>
+      <td>110.2</td>
+      <td>+4.7</td>
+      <td>+1.4</td>
+      <td>101.7</td>
+      <td>1604</td>
+      <td>4</td>
+      <td>No</td>
+    </tr>
+  </tbody>
+</table></details><details class="game"><summary><b>SA @ CLE</b>
+<span class="muted">Tue Dec 15, 8:00 PM ET</span><span class="pill">CLE 23.1%</span></summary>
+<div class="brief"><p><b>SA @ CLE.</b> The model gives SA a strong edge: 77% to win in CLE&#x27;s building (fair odds -333). CLE scores 112.5 and allows 115.3 points per 100 possessions (net -2.8), has a -8.5 net rating over its last 10, and comes in with 3 days&#x27; rest. SA scores 114.6 and allows 106.0 points per 100 possessions (net +8.6), has a +4.5 net rating over its last 10, and comes in with 2 days&#x27; rest. The two teams&#x27; average pace is 101.5 possessions per game, and the Elo gap is 238 points in SA&#x27;s favor. Top scoring projections, if they play: Victor Wembanyama (SA) 30.9 pts, 80% range 21-41; Donovan Mitchell (CLE) 25.3 pts, 80% range 15-36. Upset chance for CLE: 23%.</p></div><table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Team</th>
+      <th>Off rating</th>
+      <th>Def rating</th>
+      <th>Net rating</th>
+      <th>Net, last 10</th>
+      <th>Pace</th>
+      <th>Elo</th>
+      <th>Days rest</th>
+      <th>Back-to-back</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>SA</td>
+      <td>114.6</td>
+      <td>106.0</td>
+      <td>+8.6</td>
+      <td>+4.5</td>
+      <td>101.0</td>
+      <td>1704</td>
+      <td>2</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>CLE</td>
+      <td>112.5</td>
+      <td>115.3</td>
+      <td>-2.8</td>
+      <td>-8.5</td>
+      <td>102.0</td>
+      <td>1466</td>
+      <td>3</td>
+      <td>No</td>
+    </tr>
+  </tbody>
+</table></details><details class="game"><summary><b>DEN @ POR</b>
+<span class="muted">Tue Dec 15, 11:00 PM ET</span><span class="pill">POR 61.5%</span></summary>
+<div class="brief"><p><b>DEN @ POR.</b> The model gives POR a slight edge: 61% to win in POR&#x27;s building (fair odds -159). POR scores 111.7 and allows 108.7 points per 100 possessions (net +3.1), has a -0.7 net rating over its last 10, and comes in with 3 days&#x27; rest. DEN scores 113.3 and allows 114.2 points per 100 possessions (net -0.8), has a -2.4 net rating over its last 10, and comes in with 3 days&#x27; rest. The two teams&#x27; average pace is 101.7 possessions per game, and the Elo gap is 14 points in POR&#x27;s favor. Top scoring projections, if they play: Jamal Murray (DEN) 25.0 pts, 80% range 15-36; Nikola Jokic (DEN) 24.9 pts, 80% range 15-35. Upset chance for DEN: 39%.</p></div><table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Team</th>
+      <th>Off rating</th>
+      <th>Def rating</th>
+      <th>Net rating</th>
+      <th>Net, last 10</th>
+      <th>Pace</th>
+      <th>Elo</th>
+      <th>Days rest</th>
+      <th>Back-to-back</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>DEN</td>
+      <td>113.3</td>
+      <td>114.2</td>
+      <td>-0.8</td>
+      <td>-2.4</td>
+      <td>101.3</td>
+      <td>1524</td>
+      <td>3</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>POR</td>
+      <td>111.7</td>
+      <td>108.7</td>
+      <td>+3.1</td>
+      <td>-0.7</td>
+      <td>102.0</td>
+      <td>1538</td>
+      <td>3</td>
+      <td>No</td>
+    </tr>
+  </tbody>
+</table></details></section><section id="props"><h2>Player projections</h2><p class="sub">Points, rebounds and assists with 80% ranges</p>
+<h3>Upcoming games</h3>
+<p class="cap">Median projection with an 80% range for each player's next game. Top 25 by points
+among players averaging 20+ minutes are shown here; the app lists every rotation player.</p>
+<table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Player</th>
+      <th>Team</th>
+      <th>Opp</th>
+      <th>Min (season)</th>
+      <th>Pts</th>
+      <th>Pts 80%</th>
+      <th>Reb</th>
+      <th>Reb 80%</th>
+      <th>Ast</th>
+      <th>Ast 80%</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Victor Wembanyama</td>
+      <td>SA</td>
+      <td>@ CLE</td>
+      <td>32.0</td>
+      <td>30.9</td>
+      <td>21-41</td>
+      <td>12.1</td>
+      <td>8-17</td>
+      <td>3.2</td>
+      <td>1-6</td>
+    </tr>
+    <tr>
+      <td>Stephen Curry</td>
+      <td>GS</td>
+      <td>@ MEM</td>
+      <td>27.2</td>
+      <td>28.8</td>
+      <td>19-39</td>
+      <td>3.2</td>
+      <td>1-7</td>
+      <td>3.4</td>
+      <td>1-7</td>
+    </tr>
+    <tr>
+      <td>Giannis Antetokounmpo</td>
+      <td>MIA</td>
+      <td>@ CHI</td>
+      <td>32.2</td>
+      <td>27.9</td>
+      <td>18-38</td>
+      <td>11.9</td>
+      <td>8-17</td>
+      <td>5.4</td>
+      <td>2-9</td>
+    </tr>
+    <tr>
+      <td>Scottie Barnes</td>
+      <td>TOR</td>
+      <td>@ CHA</td>
+      <td>35.3</td>
+      <td>25.5</td>
+      <td>16-36</td>
+      <td>6.3</td>
+      <td>3-11</td>
+      <td>5.9</td>
+      <td>3-10</td>
+    </tr>
+    <tr>
+      <td>Donovan Mitchell</td>
+      <td>CLE</td>
+      <td>vs SA</td>
+      <td>33.7</td>
+      <td>25.3</td>
+      <td>15-36</td>
+      <td>4.4</td>
+      <td>2-8</td>
+      <td>4.8</td>
+      <td>2-8</td>
+    </tr>
+    <tr>
+      <td>Cooper Flagg</td>
+      <td>DAL</td>
+      <td>vs MIL</td>
+      <td>34.4</td>
+      <td>25.2</td>
+      <td>15-36</td>
+      <td>6.5</td>
+      <td>3-11</td>
+      <td>7.1</td>
+      <td>4-11</td>
+    </tr>
+    <tr>
+      <td>Tyrese Maxey</td>
+      <td>PHI</td>
+      <td>@ ORL</td>
+      <td>35.3</td>
+      <td>25.1</td>
+      <td>15-36</td>
+      <td>3.1</td>
+      <td>1-6</td>
+      <td>5.3</td>
+      <td>2-9</td>
+    </tr>
+    <tr>
+      <td>Jamal Murray</td>
+      <td>DEN</td>
+      <td>@ POR</td>
+      <td>36.2</td>
+      <td>25.0</td>
+      <td>15-36</td>
+      <td>4.0</td>
+      <td>1-8</td>
+      <td>5.1</td>
+      <td>2-8</td>
+    </tr>
+    <tr>
+      <td>Jalen Brunson</td>
+      <td>NY</td>
+      <td>@ HOU</td>
+      <td>35.0</td>
+      <td>25.0</td>
+      <td>15-36</td>
+      <td>2.9</td>
+      <td>1-6</td>
+      <td>5.8</td>
+      <td>3-10</td>
+    </tr>
+    <tr>
+      <td>Nikola Jokic</td>
+      <td>DEN</td>
+      <td>@ POR</td>
+      <td>36.4</td>
+      <td>24.9</td>
+      <td>15-35</td>
+      <td>11.7</td>
+      <td>7-17</td>
+      <td>8.4</td>
+      <td>5-12</td>
+    </tr>
+    <tr>
+      <td>Deni Avdija</td>
+      <td>POR</td>
+      <td>vs DEN</td>
+      <td>32.7</td>
+      <td>24.9</td>
+      <td>15-35</td>
+      <td>7.3</td>
+      <td>3-12</td>
+      <td>6.9</td>
+      <td>4-11</td>
+    </tr>
+    <tr>
+      <td>Jayson Tatum</td>
+      <td>BOS</td>
+      <td>vs WSH</td>
+      <td>35.2</td>
+      <td>24.6</td>
+      <td>15-35</td>
+      <td>8.7</td>
+      <td>4-14</td>
+      <td>6.6</td>
+      <td>3-11</td>
+    </tr>
+    <tr>
+      <td>Austin Reaves</td>
+      <td>LAL</td>
+      <td>vs NO</td>
+      <td>36.0</td>
+      <td>24.5</td>
+      <td>15-35</td>
+      <td>3.9</td>
+      <td>1-8</td>
+      <td>5.4</td>
+      <td>2-9</td>
+    </tr>
+    <tr>
+      <td>Devin Booker</td>
+      <td>PHX</td>
+      <td>vs ATL</td>
+      <td>35.0</td>
+      <td>24.4</td>
+      <td>14-35</td>
+      <td>3.1</td>
+      <td>1-6</td>
+      <td>5.6</td>
+      <td>2-10</td>
+    </tr>
+    <tr>
+      <td>Franz Wagner</td>
+      <td>ORL</td>
+      <td>vs PHI</td>
+      <td>35.6</td>
+      <td>23.1</td>
+      <td>13-34</td>
+      <td>5.5</td>
+      <td>2-10</td>
+      <td>6.1</td>
+      <td>3-10</td>
+    </tr>
+    <tr>
+      <td>Kevin Durant</td>
+      <td>HOU</td>
+      <td>vs NY</td>
+      <td>33.4</td>
+      <td>22.5</td>
+      <td>13-33</td>
+      <td>4.5</td>
+      <td>2-8</td>
+      <td>4.4</td>
+      <td>2-8</td>
+    </tr>
+    <tr>
+      <td>Zion Williamson</td>
+      <td>NO</td>
+      <td>@ LAL</td>
+      <td>33.4</td>
+      <td>22.2</td>
+      <td>12-33</td>
+      <td>5.6</td>
+      <td>2-10</td>
+      <td>3.3</td>
+      <td>1-6</td>
+    </tr>
+    <tr>
+      <td>Anthony Davis</td>
+      <td>WSH</td>
+      <td>@ BOS</td>
+      <td>34.6</td>
+      <td>21.7</td>
+      <td>12-32</td>
+      <td>11.2</td>
+      <td>7-16</td>
+      <td>2.5</td>
+      <td>0-5</td>
+    </tr>
+    <tr>
+      <td>Tyler Herro</td>
+      <td>MIL</td>
+      <td>@ DAL</td>
+      <td>32.0</td>
+      <td>21.6</td>
+      <td>12-32</td>
+      <td>4.3</td>
+      <td>2-8</td>
+      <td>4.9</td>
+      <td>2-8</td>
+    </tr>
+    <tr>
+      <td>Alperen Sengun</td>
+      <td>HOU</td>
+      <td>vs NY</td>
+      <td>33.3</td>
+      <td>20.9</td>
+      <td>11-31</td>
+      <td>8.6</td>
+      <td>4-13</td>
+      <td>7.7</td>
+      <td>4-12</td>
+    </tr>
+    <tr>
+      <td>Nickeil Alexander-Walker</td>
+      <td>ATL</td>
+      <td>@ PHX</td>
+      <td>31.7</td>
+      <td>20.9</td>
+      <td>11-31</td>
+      <td>3.1</td>
+      <td>1-6</td>
+      <td>3.0</td>
+      <td>1-6</td>
+    </tr>
+    <tr>
+      <td>Julius Randle</td>
+      <td>BKN</td>
+      <td>@ DET</td>
+      <td>33.8</td>
+      <td>20.8</td>
+      <td>11-31</td>
+      <td>6.1</td>
+      <td>3-10</td>
+      <td>4.5</td>
+      <td>2-8</td>
+    </tr>
+    <tr>
+      <td>Jalen Johnson</td>
+      <td>ATL</td>
+      <td>@ PHX</td>
+      <td>33.0</td>
+      <td>20.7</td>
+      <td>11-31</td>
+      <td>8.8</td>
+      <td>4-14</td>
+      <td>6.2</td>
+      <td>3-10</td>
+    </tr>
+    <tr>
+      <td>Karl-Anthony Towns</td>
+      <td>NY</td>
+      <td>@ HOU</td>
+      <td>32.8</td>
+      <td>20.6</td>
+      <td>11-31</td>
+      <td>11.7</td>
+      <td>7-17</td>
+      <td>3.9</td>
+      <td>1-7</td>
+    </tr>
+    <tr>
+      <td>Joel Embiid</td>
+      <td>PHI</td>
+      <td>@ ORL</td>
+      <td>32.0</td>
+      <td>20.4</td>
+      <td>10-31</td>
+      <td>7.5</td>
+      <td>3-12</td>
+      <td>4.4</td>
+      <td>2-8</td>
+    </tr>
+  </tbody>
+</table>
+<h3>Backtest (walk-forward by season)</h3>
+<table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Season</th>
+      <th>Stat</th>
+      <th>Player-games</th>
+      <th>MAE model</th>
+      <th>MAE season avg</th>
+      <th>MAE last 5</th>
+      <th>80% range coverage</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>2024-25</td>
+      <td>POINTS</td>
+      <td>26468</td>
+      <td>4.62</td>
+      <td>4.73</td>
+      <td>4.85</td>
+      <td>79.2%</td>
+    </tr>
+    <tr>
+      <td>2024-25</td>
+      <td>REBOUNDS</td>
+      <td>26468</td>
+      <td>1.91</td>
+      <td>1.95</td>
+      <td>2.02</td>
+      <td>79.4%</td>
+    </tr>
+    <tr>
+      <td>2024-25</td>
+      <td>ASSISTS</td>
+      <td>26468</td>
+      <td>1.32</td>
+      <td>1.36</td>
+      <td>1.40</td>
+      <td>80.0%</td>
+    </tr>
+    <tr>
+      <td>2025-26</td>
+      <td>POINTS</td>
+      <td>26857</td>
+      <td>4.53</td>
+      <td>4.69</td>
+      <td>4.78</td>
+      <td>79.8%</td>
+    </tr>
+    <tr>
+      <td>2025-26</td>
+      <td>REBOUNDS</td>
+      <td>26857</td>
+      <td>1.87</td>
+      <td>1.92</td>
+      <td>1.99</td>
+      <td>80.0%</td>
+    </tr>
+    <tr>
+      <td>2025-26</td>
+      <td>ASSISTS</td>
+      <td>26857</td>
+      <td>1.31</td>
+      <td>1.37</td>
+      <td>1.40</td>
+      <td>80.2%</td>
+    </tr>
+    <tr>
+      <td>2026-27</td>
+      <td>POINTS</td>
+      <td>6698</td>
+      <td>4.52</td>
+      <td>4.59</td>
+      <td>4.75</td>
+      <td>80.6%</td>
+    </tr>
+    <tr>
+      <td>2026-27</td>
+      <td>REBOUNDS</td>
+      <td>6698</td>
+      <td>1.84</td>
+      <td>1.89</td>
+      <td>1.95</td>
+      <td>80.4%</td>
+    </tr>
+    <tr>
+      <td>2026-27</td>
+      <td>ASSISTS</td>
+      <td>6698</td>
+      <td>1.31</td>
+      <td>1.35</td>
+      <td>1.40</td>
+      <td>79.9%</td>
+    </tr>
+  </tbody>
+</table>
+<p class="cap">MAE = mean absolute error, lower is better. The 80% range should contain the actual
+result about 80% of the time.</p>
+<div style="height:300px; width:100%;">                            <div id="4031dd3e-e16a-4a8f-9da4-864941654944" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script>                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("4031dd3e-e16a-4a8f-9da4-864941654944")) {                    Plotly.newPlot(                        "4031dd3e-e16a-4a8f-9da4-864941654944",                        [{"marker":{"color":"#1240e0"},"name":"2024-25","x":["POINTS","REBOUNDS","ASSISTS"],"y":{"dtype":"f8","bdata":"ALcCRRTflT9AhQbeGxaXP6BQN0jsb50\u002f"},"type":"bar"},{"marker":{"color":"#e0661f"},"name":"2025-26","x":["POINTS","REBOUNDS","ASSISTS"],"y":{"dtype":"f8","bdata":"oHm1HSzZoT\u002fA4xWZBhicP4D6ByOnLKQ\u002f"},"type":"bar"},{"marker":{"color":"#8a8f9c"},"name":"2026-27","x":["POINTS","REBOUNDS","ASSISTS"],"y":{"dtype":"f8","bdata":"4PnSjhqQkD9g+Di+LhuZP6BVNCjVzJ4\u002f"},"type":"bar"}],                        {"template":{"data":{"histogram2dcontour":[{"type":"histogram2dcontour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"choropleth":[{"type":"choropleth","colorbar":{"outlinewidth":0,"ticks":""}}],"histogram2d":[{"type":"histogram2d","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"heatmap":[{"type":"heatmap","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"contourcarpet":[{"type":"contourcarpet","colorbar":{"outlinewidth":0,"ticks":""}}],"contour":[{"type":"contour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"surface":[{"type":"surface","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"mesh3d":[{"type":"mesh3d","colorbar":{"outlinewidth":0,"ticks":""}}],"scatter":[{"fillpattern":{"fillmode":"overlay","size":10,"solidity":0.2},"type":"scatter"}],"parcoords":[{"type":"parcoords","line":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolargl":[{"type":"scatterpolargl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"bar":[{"error_x":{"color":"#2a3f5f"},"error_y":{"color":"#2a3f5f"},"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"bar"}],"scattergeo":[{"type":"scattergeo","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolar":[{"type":"scatterpolar","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"histogram":[{"marker":{"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"histogram"}],"scattergl":[{"type":"scattergl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatter3d":[{"type":"scatter3d","line":{"colorbar":{"outlinewidth":0,"ticks":""}},"marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattermap":[{"type":"scattermap","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterternary":[{"type":"scatterternary","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattercarpet":[{"type":"scattercarpet","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"carpet":[{"aaxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"baxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"type":"carpet"}],"table":[{"cells":{"fill":{"color":"#EBF0F8"},"line":{"color":"white"}},"header":{"fill":{"color":"#C8D4E3"},"line":{"color":"white"}},"type":"table"}],"barpolar":[{"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"barpolar"}],"pie":[{"automargin":true,"type":"pie"}]},"layout":{"autotypenumbers":"strict","colorway":["#636efa","#EF553B","#00cc96","#ab63fa","#FFA15A","#19d3f3","#FF6692","#B6E880","#FF97FF","#FECB52"],"font":{"color":"#2a3f5f"},"hovermode":"closest","hoverlabel":{"align":"left"},"paper_bgcolor":"white","plot_bgcolor":"#E5ECF6","polar":{"bgcolor":"#E5ECF6","angularaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"radialaxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"ternary":{"bgcolor":"#E5ECF6","aaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"baxis":{"gridcolor":"white","linecolor":"white","ticks":""},"caxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"coloraxis":{"colorbar":{"outlinewidth":0,"ticks":""}},"colorscale":{"sequential":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"sequentialminus":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"diverging":[[0,"#8e0152"],[0.1,"#c51b7d"],[0.2,"#de77ae"],[0.3,"#f1b6da"],[0.4,"#fde0ef"],[0.5,"#f7f7f7"],[0.6,"#e6f5d0"],[0.7,"#b8e186"],[0.8,"#7fbc41"],[0.9,"#4d9221"],[1,"#276419"]]},"xaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"yaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"scene":{"xaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"yaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"zaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2}},"shapedefaults":{"line":{"color":"#2a3f5f"}},"annotationdefaults":{"arrowcolor":"#2a3f5f","arrowhead":0,"arrowwidth":1},"geo":{"bgcolor":"white","landcolor":"#E5ECF6","subunitcolor":"white","showland":true,"showlakes":true,"lakecolor":"white"},"title":{"x":0.05}}},"yaxis":{"tickformat":".0%","title":{"text":"Error reduction vs season average"},"gridcolor":"rgba(125,132,150,.18)","zerolinecolor":"rgba(125,132,150,.3)"},"barmode":"group","margin":{"l":48,"r":16,"t":28,"b":40},"font":{"family":"Inter, system-ui, sans-serif","size":12,"color":"#7d8496"},"legend":{"orientation":"h","y":1.12,"x":0},"height":300,"paper_bgcolor":"rgba(0,0,0,0)","plot_bgcolor":"rgba(0,0,0,0)","xaxis":{"gridcolor":"rgba(125,132,150,.18)","zerolinecolor":"rgba(125,132,150,.3)"}},                        {"displayModeBar": false, "responsive": true}                    )                };            </script>        </div></section><footer>Data: sportsdataverse / hoopR NBA data (ESPN-sourced), free &amp; open. Results through Dec 13, 2026.<br>
+Probabilistic forecasting project for analysis and education. Not betting advice. No real money is
+placed anywhere in this app.</footer></main></div></body></html>
