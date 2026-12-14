@@ -51,3 +51,25 @@ def _american(p: float) -> str:
 
 def stat_label(s: str) -> str:
     return STAT_NAMES.get(s, s)
+
+
+def short_brief(g: pd.Series) -> str:
+    """One plain-English line for a game card, from model numbers only."""
+    p = float(g.model_prob)
+    fav, dog = (g.home_abbr, g.away_abbr) if p >= .5 else (g.away_abbr, g.home_abbr)
+    pf = max(p, 1 - p)
+    lead = ("Toss-up" if pf < .55 else f"{fav} slight favorite" if pf < .62 else
+            f"{fav} favored" if pf < .72 else f"{fav} big favorite")
+    notes = []
+    if g.home_b2b != g.away_b2b:
+        notes.append(f"{g.home_abbr if g.home_b2b else g.away_abbr} on a back-to-back")
+    form_gap = g.home_net_form - g.away_net_form
+    if abs(form_gap) >= 6:
+        hot = g.home_abbr if form_gap > 0 else g.away_abbr
+        notes.append(f"{hot} playing much better over the last 10")
+    if not notes:
+        if pf >= .62:
+            notes.append(f"{dog} upset chance {1 - pf:.0%}")
+        else:
+            notes.append("ratings are close")
+    return f"{lead}: {', '.join(notes)}."

@@ -9,7 +9,7 @@ import datetime as dt
 
 import pandas as pd
 
-from . import data, features, model, paper, props, simulate
+from . import data, features, logs, model, paper, props, simulate
 from .config import CURRENT_SEASON, LOG_DIR, PROC_DIR
 
 PRED_LOG = LOG_DIR / "predictions_log.csv"
@@ -58,6 +58,7 @@ def run(download: bool = True, force: bool = False, with_props: bool = True) -> 
         data.download(force=force)
         data.download(seasons=[CURRENT_SEASON], force=True)
     data.build_warehouse()
+    logs.write()
     feats = features.build_features()
     preds, summary = model.backtest(feats)
     m = model.current_model(feats)

@@ -83,10 +83,11 @@ def build_warehouse(seasons=ALL_SEASONS) -> None:
     num = ["team_score", "opponent_team_score", "field_goals_made", "field_goals_attempted",
            "three_point_field_goals_made", "three_point_field_goals_attempted",
            "free_throws_made", "free_throws_attempted", "offensive_rebounds",
-           "defensive_rebounds", "total_rebounds", "assists", "turnovers", "total_turnovers"]
+           "defensive_rebounds", "total_rebounds", "assists", "turnovers", "total_turnovers", "steals", "blocks"]
     for c in num:
         tb[c] = pd.to_numeric(tb[c], errors="coerce")
     tov = tb["total_turnovers"].fillna(tb["turnovers"])
+    tb["total_turnovers"] = tov
     # standard possession estimate (Oliver): FGA - ORB + TOV + 0.44*FTA
     tb["poss"] = (tb["field_goals_attempted"] - tb["offensive_rebounds"]
                   + tov + 0.44 * tb["free_throws_attempted"])
@@ -95,15 +96,19 @@ def build_warehouse(seasons=ALL_SEASONS) -> None:
                      "opponent_team_score", "field_goals_made", "field_goals_attempted",
                      "three_point_field_goals_made", "three_point_field_goals_attempted",
                      "free_throws_made", "free_throws_attempted", "offensive_rebounds",
-                     "defensive_rebounds", "assists", "poss"]].rename(
+                     "defensive_rebounds", "assists", "poss", "total_rebounds",
+                     "steals", "blocks", "total_turnovers"]].rename(
         columns={"team_abbreviation": "team_abbr", "team_home_away": "home_away",
                  "opponent_team_id": "opp_id", "team_score": "pts",
-                 "opponent_team_score": "opp_pts"})
+                 "opponent_team_score": "opp_pts", "total_rebounds": "reb",
+                 "steals": "stl", "blocks": "blk", "total_turnovers": "tov"})
     team_games["game_date"] = pd.to_datetime(tb["game_date"]).dt.date
 
     pb = pbox.copy()
     for c in ["minutes", "points", "rebounds", "assists", "field_goals_attempted",
-              "three_point_field_goals_made", "free_throws_attempted"]:
+              "three_point_field_goals_made", "free_throws_attempted", "field_goals_made",
+              "three_point_field_goals_attempted", "free_throws_made", "steals", "blocks",
+              "turnovers", "plus_minus"]:
         pb[c] = pd.to_numeric(pb[c], errors="coerce")
     player_games = pd.DataFrame({
         "game_id": pb["game_id"].astype("int64"),
@@ -124,6 +129,9 @@ def build_warehouse(seasons=ALL_SEASONS) -> None:
         "pts": pb["points"], "reb": pb["rebounds"], "ast": pb["assists"],
         "fga": pb["field_goals_attempted"], "fg3m": pb["three_point_field_goals_made"],
         "fta": pb["free_throws_attempted"],
+        "fgm": pb["field_goals_made"], "fg3a": pb["three_point_field_goals_attempted"],
+        "ftm": pb["free_throws_made"], "stl": pb["steals"], "blk": pb["blocks"],
+        "tov": pb["turnovers"], "plus_minus": pb["plus_minus"],
     })
 
     con = duckdb.connect(str(DB_PATH))

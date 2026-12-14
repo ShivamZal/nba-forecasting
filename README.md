@@ -81,15 +81,16 @@ single most confident call runs a few points hot: the winner's curse from pickin
 many. Prop probabilities were hotter still (79.8% stated vs 72.8% hit in 2025-26), so they're
 now shrunk toward 50% with a factor fit on 2025-26.
 
-## App pages
+## App tabs
 
-1. **Home:** next 48 hours of games with win probabilities
-2. **Win-probability model:** backtest table, Brier/log-loss charts, calibration curve, coefficients
-3. **Accuracy tracker:** weekly and running accuracy and Brier, plus the live prediction log
-4. **Playoff picture:** standings, simulated odds, seed heatmap
-5. **Paper trading:** forward log, hit rate, P&L, ROI and the retro test
-6. **Matchups:** efficiency, pace, rest, model brief, player projections
-7. **Player projections:** sortable projections and backtest metrics
+1. **Today:** the model's 3 daily paper picks and their record up top, then a card per game
+   with a win-chance bar, a one-line brief and a details drawer (ratings, rest, players to watch)
+2. **Deep stats:** any player or team over the last 5, 10 or 20 games, with home/away and
+   opponent filters, averages against the season, a trend chart and the full game log
+3. **Playoff race:** each team's playoff and play-in chance from 10,000 simulated seasons
+4. **Picks tracker:** live record and history of the daily picks, plus the retro test
+5. **Model performance:** season accuracy, calibration, this season's tracker, the live log,
+   player-projection accuracy and how the models work
 
 Screenshots: _to be added after deployment._
 
@@ -107,9 +108,10 @@ and logs.
 ## Project layout
 
 ```
-src/nbaf/   config, data (DuckDB warehouse), features, model, simulate, props, paper, brief, pipeline, ui
-pages/      Streamlit pages
-scripts/    refresh.py
+src/nbaf/   config, data (DuckDB warehouse), features, model, simulate, props, paper, brief, logs, pipeline, ui
+app.py      entry point with top navigation
+views/      the five tabs
+scripts/    refresh.py, build_preview.py (static HTML preview)
 data/logs/  append-only prediction and paper-pick logs
 ```
 

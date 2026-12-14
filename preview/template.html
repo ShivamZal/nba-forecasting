@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NBA forecasting app preview</title>
+<meta name="claude:search" content="Preview of a Streamlit NBA probabilistic forecasting app: today's game cards with win chances, three daily paper picks, deep player and team stats over the last 5, 10 or 20 games, playoff race odds, picks tracker and model performance.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f7fb,#0b0e17);--card:light-dark(#fff,#141927);--fg:light-dark(#111522,#e9ecf5);
+--muted:light-dark(#5d6578,#9aa3b8);--line:light-dark(#e3e6ee,#252c3f);--soft:light-dark(#eef1f8,#1b2133);
+--navy:#1d428a;--accent:light-dark(#1d428a,#8aa8ff);--win:light-dark(#15803d,#4ade80);--loss:light-dark(#b91c1c,#f87171)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 Inter,system-ui,-apple-system,sans-serif}
+.banner{background:light-dark(#fff7e6,#2a2210);color:var(--fg);font-size:13px;padding:8px 20px;text-align:center}
+header{background:var(--navy);color:#fff;position:sticky;top:0;z-index:5}
+.hwrap{max-width:1100px;margin:0 auto;padding:12px 20px 0}
+.brand{font-weight:700;font-size:17px;letter-spacing:-.01em}
+nav{display:flex;gap:2px;overflow-x:auto;margin-top:6px;scrollbar-width:none}
+nav button{background:none;border:0;color:rgba(255,255,255,.75);font:inherit;font-size:14px;padding:10px 14px;
+border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+nav button.on{color:#fff;border-bottom-color:#fff;font-weight:600}
+main{max-width:1100px;margin:0 auto;padding:18px 20px 50px}
+h1{font-size:26px;margin:8px 0 2px;letter-spacing:-.02em}
+h2{font-size:18px;margin:26px 0 8px}
+.sub{color:var(--muted);margin:0 0 14px;font-size:14px}
+.cap{color:var(--muted);font-size:13px;margin:6px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.grid5{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kind{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.desc{font-weight:600;font-size:16px;margin:4px 0 8px;line-height:1.3}
+.chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;background:var(--soft);margin:2px 4px 2px 0}
+.chip.win{background:light-dark(#dcfce7,#14351f);color:var(--win)}.chip.loss{background:light-dark(#fee2e2,#3a1616);color:var(--loss)}
+.metric .l{font-size:12px;color:var(--muted)}.metric .v{font-size:24px;font-weight:700;letter-spacing:-.02em}
+.metric .d{font-size:12px;color:var(--muted)}.metric .d.up{color:var(--win)}.metric .d.down{color:var(--loss)}
+.day{font-weight:600;margin:18px 0 8px}
+.gtop{display:flex;justify-content:space-between;align-items:baseline}
+.gtop b{font-size:16px}.muted{color:var(--muted);font-size:13px}
+.pbar{display:flex;height:32px;border-radius:8px;overflow:hidden;font-size:13px;font-weight:600;margin:10px 0 8px}
+.pbar div{display:flex;align-items:center;padding:0 10px;white-space:nowrap}
+.pbar .fav{background:var(--navy);color:#fff}.pbar .dog{background:var(--soft)}.pbar .r{justify-content:flex-end}
+details{margin-top:8px}summary{cursor:pointer;color:var(--accent);font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th{text-align:left;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);padding:6px 8px;white-space:nowrap}
+td{border-bottom:1px solid var(--line);padding:6px 8px;white-space:nowrap}
+.tblwrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 8px}
+.seg{display:inline-flex;background:var(--soft);border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:none;font:inherit;font-size:13px;padding:6px 12px;border-radius:8px;color:var(--fg);cursor:pointer}
+.seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:600}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+select,input[type=search]{font:inherit;font-size:14px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+.flabel{font-size:12px;color:var(--muted);margin-right:-4px}
+.note{background:var(--soft);border-left:3px solid var(--accent);padding:10px 14px;border-radius:8px;font-size:14px;margin:10px 0}
+.pbarcell{position:relative;background:var(--soft);border-radius:6px;height:22px;min-width:120px}
+.pbarcell span{position:absolute;inset:0 auto 0 0;background:light-dark(#b8c8ef,#2d4a95);border-radius:6px}
+.pbarcell em{position:relative;font-style:normal;padding-left:8px;line-height:22px;font-weight:600}
+.chart{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px}
+footer{color:var(--muted);font-size:12px;margin-top:36px;border-top:1px solid var(--line);padding-top:12px}
+.hidden{display:none}
+@media(max-width:760px){.grid2,.grid3{grid-template-columns:1fr}.grid4{grid-template-columns:1fr 1fr}.grid5{grid-template-columns:1fr 1fr}
+h1{font-size:22px}main{padding:14px 12px 40px}}
+</style>
+</head>
+<body>
+<div class="banner">Preview of the Streamlit app with the same data. Nothing has been published.</div>
+<header><div class="hwrap"><div class="brand">🏀 NBA Forecasting</div>
+<nav id="nav"></nav></div></header>
+<main id="main"></main>
+<script>
+const D = /*__DATA__*/null;
+const $ = (s, el=document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const pc0 = x => x == null ? "-" : Math.round(x * 100) + "%";
+const pc1 = x => x == null ? "-" : (x * 100).toFixed(1) + "%";
+const money = x => (x >= 0 ? "+$" : "-$") + Math.abs(x).toFixed(2);
+const dark = () => matchMedia("(prefers-color-scheme: dark)").matches;
+const NAVY = "#1d428a", RED = "#c8102e";
+function layout(extra) {
+  const c = dark() ? "#9aa3b8" : "#5d6578", g = dark() ? "rgba(255,255,255,.08)" : "rgba(0,0,0,.07)";
+  return Object.assign({paper_bgcolor:"rgba(0,0,0,0)", plot_bgcolor:"rgba(0,0,0,0)", font:{color:c, size:12},
+    margin:{l:44,r:12,t:30,b:40}, xaxis:{gridcolor:g}, yaxis:{gridcolor:g}, legend:{orientation:"h", y:1.15}}, extra);
+}
+const plot = (id, data, lay, h=320) => Plotly.newPlot(id, data, layout(Object.assign({height:h}, lay)), {displayModeBar:false, responsive:true});
+const metric = (l, v, d, cls="") => `<div class="card metric"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div>${d ? `<div class="d ${cls}">${esc(d)}</div>` : ""}</div>`;
+const statusChip = s => s === "win" ? '<span class="chip win">Won</span>' : s === "loss" ? '<span class="chip loss">Lost</span>' : '<span class="chip">Pending</span>';
+function seg(id, opts, cur, fmt=x=>x) {
+  return `<div class="seg" id="${id}">` + opts.map(o => `<button data-v="${esc(o)}" class="${o == cur ? "on" : ""}">${esc(fmt(o))}</button>`).join("") + "</div>";
+}
+function onSeg(id, fn) {
+  $("#" + id).addEventListener("click", e => { const b = e.target.closest("button"); if (b) fn(b.dataset.v); });
+}
+function table(cols, rows) {
+  return `<div class="tblwrap"><table><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>` +
+    rows.map(r => "<tr>" + r.map(c => `<td>${c}</td>`).join("") + "</tr>").join("") + "</tbody></table></div>";
+}
+const footer = () => `<footer>Data: ${esc(D.meta.source)}. Results through ${esc(D.meta.through)}.<br>
+Probabilistic forecasting project for analysis and education. Not betting advice. No real money is placed anywhere in this app.</footer>`;
+
+/* ---------------- Today */
+function pbar(a, h, p) {
+  const pa = 1 - p, l = pa >= p ? "fav" : "dog", r = p > pa ? "fav" : "dog";
+  return `<div class="pbar"><div class="${l}" style="width:${Math.max(pa,.2)*100}%">${esc(a)} ${pc0(pa)}</div><div class="${r} r" style="width:${Math.max(p,.2)*100}%">${esc(h)} ${pc0(p)}</div></div>`;
+}
+function today() {
+  const T = D.today, L = T.live.All, R = T.retro.All;
+  let h = `<h1>Today in the NBA</h1><p class="sub">Win chances for every game, the model's 3 daily picks, and how they're doing.</p>
+  <h2>Today's 3 picks</h2><p class="cap">Paper picks only: a pretend $10 on each, priced at the model's own fair odds. No real money.</p>
+  <div class="grid3">` + T.picks.map(p => `<div class="card"><div class="kind">${esc(p.kind)}</div><div class="desc">${esc(p.desc)}</div>
+  <span class="chip">Model chance ${pc0(p.p)}</span>${statusChip(p.status)}</div>`).join("") + `</div>
+  <div class="grid3" style="margin-top:12px">` +
+    metric("Live record", L ? `${L.w}-${L.l}` : "0-0", L ? "" : "first picks grade tonight") +
+    metric("Live profit", L ? money(L.pnl) : "$0.00", "") +
+    metric("Same rules on past games", R ? `${R.w}-${R.l} (${pc0(R.hit)})` : "-", R ? `${(R.roi*100).toFixed(1)}% return` : "", R && R.roi >= 0 ? "up" : "down") +
+  `</div><h2>Games</h2>`;
+  let day = null, open = false;
+  T.games.forEach((g, i) => {
+    if (g.day !== day) { if (open) h += "</div>"; h += `<div class="day">${esc(g.day)}</div><div class="grid2">`; day = g.day; open = true; }
+    h += `<div class="card"><div class="gtop"><b>${esc(g.away)} @ ${esc(g.home)}</b><span class="muted">${esc(g.time)} ET</span></div>
+    ${pbar(g.away, g.home, g.p)}<div class="muted">${esc(g.brief)}</div>
+    <details><summary>Details</summary>${table(["", g.away, g.home], g.det.map(r => r.map(esc)))}
+    <p class="cap">Net rating = points scored minus allowed per 100 possessions.</p>` +
+    (g.players.length ? `<p style="margin:10px 0 4px;font-weight:600;font-size:13px">Players to watch (projected points, likely range)</p>` +
+      table(["Player", "Pts", "Range", "Reb", "Ast"], g.players.map(r => r.map(esc))) : "") +
+    `<p class="cap">Injuries aren't shown: no free, reliable injury feed is available.</p></details></div>`;
+  });
+  if (open) h += "</div>";
+  $("#main").innerHTML = h + footer();
+}
+
+/* ---------------- Deep stats */
+const DS = {view:"Players", n:10, where:"All", opp:"Any opponent", pid:null, team:"BOS", chart:null};
+function rowsFor() {
+  const dd = D.deep;
+  if (DS.view === "Players") return (dd.plogs[DS.pid] || []).map(r => Object.fromEntries(dd.pcols.map((c, i) => [c, r[i]])));
+  return (dd.tlogs[DS.team] || []).map(r => Object.fromEntries(dd.tcols.map((c, i) => [c, r[i]])));
+}
+const avg = (a, k) => a.length ? a.reduce((s, r) => s + r[k], 0) / a.length : NaN;
+const sum = (a, k) => a.reduce((s, r) => s + r[k], 0);
+const shoot = (a, m, t) => sum(a, t) ? sum(a, m) / sum(a, t) : null;
+const fmtD = d => new Date(d + "T12:00:00").toLocaleDateString("en-US", {month:"short", day:"numeric"});
+const fmtDY = d => new Date(d + "T12:00:00").toLocaleDateString("en-US", {month:"short", day:"numeric", year:"numeric"});
+function delta(v, s, inv=false) {
+  if (isNaN(s)) return ["", ""];
+  const d = v - s; return [`${d >= 0 ? "+" : ""}${d.toFixed(1)} vs season`, Math.abs(d) < .05 ? "" : ((d > 0) !== inv ? "up" : "down")];
+}
+function deep() {
+  const dd = D.deep;
+  if (DS.pid == null) DS.pid = dd.players[0].id;
+  const all = rowsFor(), opps = [...new Set(all.map(r => r.opp))].sort();
+  if (!opps.includes(DS.opp)) DS.opp = "Any opponent";
+  let h = `<h1>Deep stats</h1><p class="sub">How a player or team has really played lately, straight from the box scores.</p>
+  ${seg("sv", ["Players", "Teams"], DS.view)}
+  <div class="filters">`;
+  if (DS.view === "Players") {
+    h += `<input type="search" id="pq" placeholder="Search player" style="width:170px">
+    <select id="psel">${dd.players.map(p => `<option value="${p.id}" ${p.id == DS.pid ? "selected" : ""}>${esc(p.name)} (${esc(p.team)})</option>`).join("")}</select>`;
+  } else {
+    h += `<select id="tsel">${Object.keys(dd.tlogs).sort().map(t => `<option ${t == DS.team ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
+  }
+  h += `</div><div class="filters"><span class="flabel">Games</span>${seg("sn", [5, 10, 20], DS.n, x => "Last " + x)}
+  <span class="flabel">Where</span>${seg("sw", ["All", "Home", "Away"], DS.where)}
+  <select id="osel"><option>Any opponent</option>${opps.map(o => `<option ${o == DS.opp ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></div><div id="dsout"></div>`;
+  $("#main").innerHTML = h + `<p class="cap">Last-N windows can reach back into last season. Shooting percentages are total makes over total attempts in the window.</p>` + footer();
+  onSeg("sv", v => { DS.view = v; DS.opp = "Any opponent"; DS.chart = null; deep(); });
+  onSeg("sn", v => { DS.n = +v; deep(); });
+  onSeg("sw", v => { DS.where = v; deep(); });
+  $("#osel").onchange = e => { DS.opp = e.target.value; deep(); };
+  if ($("#psel")) {
+    $("#psel").onchange = e => { DS.pid = +e.target.value; DS.opp = "Any opponent"; deep(); };
+    $("#pq").oninput = e => {
+      const q = e.target.value.toLowerCase(), sel = $("#psel");
+      [...sel.options].forEach(o => o.hidden = q && !o.text.toLowerCase().includes(q));
+      const first = [...sel.options].find(o => !o.hidden);
+      if (first && sel.selectedOptions[0].hidden) { sel.value = first.value; DS.pid = +first.value; DS.opp = "Any opponent"; renderDeep(all); }
+    };
+  }
+  if ($("#tsel")) $("#tsel").onchange = e => { DS.team = e.target.value; DS.opp = "Any opponent"; deep(); };
+  renderDeep(all);
+}
+function renderDeep(allIn) {
+  const dd = D.deep, all = rowsFor();
+  let d = all;
+  if (DS.where !== "All") d = d.filter(r => r.ha === (DS.where === "Home" ? "h" : "a"));
+  if (DS.opp !== "Any opponent") d = d.filter(r => r.opp === DS.opp);
+  d = d.slice(-DS.n);
+  const out = $("#dsout");
+  if (!d.length) { out.innerHTML = '<div class="note">No games match these filters.</div>'; return; }
+  const cur = all.filter(r => r.season === dd.season);
+  let h = `<p><b>${d.length} games</b>, ${fmtDY(d[0].date)} to ${fmtDY(d[d.length - 1].date)}</p><div class="grid5">`;
+  const vs = r => (r.ha === "h" ? "vs " : "@ ") + r.opp;
+  let charts, chartKey, cols, rows;
+  if (DS.view === "Players") {
+    [["Points", "pts"], ["Rebounds", "reb"], ["Assists", "ast"], ["Minutes", "min"]].forEach(([l, k]) => {
+      const v = avg(d, k), [t, c] = delta(v, avg(cur, k)); h += metric(l, v.toFixed(1), t, c);
+    });
+    h += metric("FG%", pc1(shoot(d, "fgm", "fga")), "3PT " + pc1(shoot(d, "fg3m", "fg3a")));
+    h += "</div>";
+    const p = dd.players.find(x => x.id == DS.pid);
+    if (p && p.next) h += `<div class="note"><b>Next game</b> ${esc(p.next.opp)}: projected ${p.next.pts} pts (${p.next.lo}-${p.next.hi}), ${p.next.reb} reb, ${p.next.ast} ast. The range covers about 80% of outcomes.</div>`;
+    charts = ["Points", "Rebounds", "Assists", "Minutes", "FG%"];
+    chartKey = {Points:"pts", Rebounds:"reb", Assists:"ast", Minutes:"min", "FG%":"fgp"};
+    d.forEach(r => r.fgp = r.fga ? 100 * r.fgm / r.fga : null);
+    cols = ["Date", "Opp", "Result", "Min", "Pts", "Reb", "Ast", "FG", "3PT", "FT", "Stl", "Blk", "TO", "+/-"];
+    rows = d.slice().reverse().map(r => [fmtDY(r.date), vs(r), `${r.res} ${r.score}`, r.min, r.pts, r.reb, r.ast,
+      `${r.fgm}/${r.fga}`, `${r.fg3m}/${r.fg3a}`, `${r.ftm}/${r.fta}`, r.stl, r.blk, r.tov, (r.pm > 0 ? "+" : "") + r.pm]);
+  } else {
+    const w = d.filter(r => r.res === "W").length;
+    h += metric("Record", `${w}-${d.length - w}`, "");
+    let [t, c] = delta(avg(d, "pts"), avg(cur, "pts")); h += metric("Points for", avg(d, "pts").toFixed(1), t, c);
+    [t, c] = delta(avg(d, "opp_pts"), avg(cur, "opp_pts"), true); h += metric("Points against", avg(d, "opp_pts").toFixed(1), t, c);
+    const n = avg(d, "net"); [t, c] = delta(n, avg(cur, "net")); h += metric("Net rating", (n >= 0 ? "+" : "") + n.toFixed(1), t, c);
+    h += metric("Pace", avg(d, "pace").toFixed(1), "possessions per game") + "</div>";
+    charts = ["Points for vs against", "Net rating", "Pace"];
+    chartKey = {"Points for vs against":"pts", "Net rating":"net", "Pace":"pace"};
+    cols = ["Date", "Opp", "Result", "Net rtg", "Pace", "FG%", "3PT%", "Reb", "Ast", "TO"];
+    rows = d.slice().reverse().map(r => [fmtDY(r.date), vs(r), `${r.res} ${r.pts}-${r.opp_pts}`, r.net.toFixed(1), r.pace.toFixed(1),
+      (100 * r.fgm / r.fga).toFixed(1), (100 * r.fg3m / r.fg3a).toFixed(1), r.reb, r.ast, r.tov]);
+  }
+  if (!charts.includes(DS.chart)) DS.chart = charts[0];
+  h += `<div class="filters" style="margin-top:16px">${seg("sc", charts, DS.chart)}</div><div class="chart" id="dchart"></div>
+  <p class="cap">Dark bars are wins, light bars are losses.</p><h2>Game log</h2>${table(cols, rows)}`;
+  out.innerHTML = h;
+  onSeg("sc", v => { DS.chart = v; renderDeep(); });
+  const k = chartKey[DS.chart], x = d.map(r => fmtD(r.date) + " " + vs(r)), y = d.map(r => r[k]);
+  const vals = y.filter(v => v != null), m = vals.reduce((a, b) => a + b, 0) / vals.length;
+  const traces = [{type:"bar", x, y, name:DS.chart === "Points for vs against" ? "Points for" : DS.chart,
+    marker:{color:d.map(r => r.res === "W" ? NAVY : (dark() ? "#4b5470" : "#b6bfd1"))}}];
+  if (DS.chart === "Points for vs against") traces.push({type:"scatter", mode:"lines+markers", x, y:d.map(r => r.opp_pts), name:"Points against", line:{color:RED}});
+  plot("dchart", traces, {xaxis:{type:"category", tickangle:-40}, showlegend:traces.length > 1,
+    shapes:[{type:"line", xref:"paper", x0:0, x1:1, y0:m, y1:m, line:{dash:"dot", color:"#888"}}],
+    annotations:[{xref:"paper", x:1, y:m, text:"avg " + m.toFixed(1), showarrow:false, yshift:10, xanchor:"right"}]}, 320);
+}
+
+/* ---------------- Playoff race */
+let CONF = "East";
+function playoffs() {
+  const P = D.playoffs[CONF];
+  const bar = v => `<div class="pbarcell"><span style="width:${v * 100}%"></span><em>${pc0(v)}</em></div>`;
+  $("#main").innerHTML = `<h1>Playoff race</h1><p class="sub">${esc(D.meta.season)}: each team's chance, from 10,000 simulated seasons.</p>
+  ${seg("sconf", ["East", "West"], CONF)}<div style="height:12px"></div>
+  ${table(["Seed", "Team", "Record", "Playoff chance", "Play-in chance", "Projected wins"],
+    P.rows.map(r => [r.seed, esc(r.name), r.rec, bar(r.po), pc0(r.pi), r.wins]))}
+  <p class="cap">Seeds 1-6 go straight to the playoffs, 7-10 play in, 11-15 are out. Seed is today's standings; ties are broken at random in the simulation.</p>
+  <details><summary>Seed odds for every team</summary><div class="chart" id="heat"></div></details>
+  <details><summary>How the simulation works</summary><p class="cap">Every remaining game is played 10,000 times using the model's win chance, with a random bump to each team's strength in every run so the odds allow for how unsure we are about who's really good. Seeds 7 to 10 play a simulated play-in. The NBA Cup final doesn't count toward the standings.</p></details>` + footer();
+  onSeg("sconf", v => { CONF = v; playoffs(); });
+  $("details").addEventListener("toggle", () => {
+    const H = P.heat;
+    plot("heat", [{type:"heatmap", z:H.z, x:H.seeds.map(String), y:H.teams, colorscale:[[0, "rgba(29,66,138,0.03)"], [1, NAVY]], showscale:false,
+      text:H.z.map(r => r.map(v => v >= .005 ? Math.round(v * 100) + "%" : "")), texttemplate:"%{text}", hovertemplate:"%{y} seed %{x}: %{z:.1%}<extra></extra>"}],
+      {yaxis:{autorange:"reversed"}, xaxis:{side:"top", title:"Seed"}, margin:{l:50, r:10, t:50, b:10}}, 480);
+  }, {once:true});
+}
+
+/* ---------------- Picks tracker */
+function picks() {
+  const T = D.today, kinds = ["Moneyline", "Player prop", "Mixed parlay", "All"];
+  const lab = k => k === "All" ? "All picks" : k;
+  let h = `<h1>Picks tracker</h1><p class="sub">Three paper picks a day, a pretend $10 each, and how many hit.</p>
+  <div class="note"><b>No real money.</b> There's no free sportsbook odds feed, so each pick pays at the model's own fair odds, and prop lines are the player's season average rounded to the half point, not a sportsbook line. Picks are saved before the first game starts and never edited.</div>
+  <h2>Live record</h2><div class="grid4">` + kinds.map(k => { const r = T.live[k];
+    return r ? metric(lab(k), `${r.w}-${r.l}`, money(r.pnl), r.pnl >= 0 ? "up" : "down") : metric(lab(k), "0-0", "first picks grade tonight"); }).join("") +
+  `</div><h2>Pick history</h2>` + T.history.map(s => `<div class="card" style="margin-bottom:10px"><b>${esc(s.day)}</b> <span class="muted">· saved ${esc(s.saved)}</span>` +
+    s.picks.map(p => `<div style="margin-top:8px"><span class="chip">${esc(p.kind)}</span>${esc(p.desc)} <span class="muted">· model chance ${pc0(p.p)}</span> ${statusChip(p.status)}</div>`).join("") + `</div>`).join("") +
+  `<h2>Same rules on past games</h2><p class="cap">The daily rules applied to every past day with predictions made before each game. A useful sanity check, not a live test.</p>
+  <div class="grid4">` + kinds.map(k => { const r = T.retro[k]; return metric(lab(k), `${r.w}-${r.l} (${pc0(r.hit)})`, `${(r.roi * 100).toFixed(1)}% return`, r.roi >= 0 ? "up" : "down"); }).join("") +
+  `</div><div class="chart" id="curve" style="margin-top:12px"></div>
+  <details><summary>By season</summary>` + T.by_season.map(s => `<p style="font-weight:600;margin:10px 0 4px">${esc(s.season)}</p>` +
+    table(["Pick type", "Record", "Hit rate", "Profit", "Return"], s.rows.map(r => [esc(r.kind), `${r.w}-${r.l}`, pc0(r.hit), money(r.pnl), (r.roi * 100).toFixed(1) + "%"]))).join("") + `</details>
+  <p class="cap">Why it loses a little even with high hit rates: the model is slightly over-confident on its most confident calls, and fair odds pay less on favorites.</p>` + footer();
+  $("#main").innerHTML = h;
+  const C = T.curve, colors = {Moneyline:NAVY, "Player prop":RED, "Mixed parlay":"#888"};
+  plot("curve", Object.keys(C).filter(k => k !== "x").map(k => ({type:"scatter", mode:"lines", x:C.x, y:C[k], name:k, line:{color:colors[k]}})),
+    {yaxis:{title:"Profit ($)", tickprefix:"$"}, title:{text:"Running profit, past games", font:{size:13}, x:0}}, 330);
+}
+
+/* ---------------- Model performance */
+let MT = "Game winners";
+function model() {
+  const M = D.model;
+  let h = `<h1>Model performance</h1><p class="sub">How good the forecasts have been, tested only on games the model hadn't seen.</p>
+  ${seg("mt", ["Game winners", "This season", "Player projections", "How it works"], MT)}<div style="height:14px"></div>`;
+  if (MT === "Game winners") {
+    h += `<div class="grid3">` + M.seasons.map(s => metric(s.season, pc1(s.acc) + " right", s.games + " games")).join("") + `</div>
+    <p class="cap">Each season is predicted by a model trained only on earlier seasons.</p>
+    <h2>Are the percentages honest?</h2><p class="cap">When the model says 70%, the team should win about 70% of the time. Dots close to the dashed line mean the percentages can be trusted.</p>
+    <div class="chart" id="cal"></div><details><summary>Full scorecard vs simpler models</summary>` +
+    table(["Season", "Model", "Games", "Accuracy", "Brier score", "Log loss"], M.score.map(r => [r.season, esc(r.model), r.games, pc1(r.acc), r.brier.toFixed(4), r.ll.toFixed(4)])) +
+    `<p class="cap">Brier score and log loss grade the probabilities themselves; lower is better. "Baseline" always gives the home team its usual win rate.</p></details>`;
+  } else if (MT === "This season") {
+    const W = M.weeks;
+    h += `<div class="grid3">` + metric("Winners picked right", `${W.correct} of ${W.total}`, "") + metric("Season accuracy", pc1(W.run[W.run.length - 1]), "") +
+      metric("Last week", pc1(W.week[W.week.length - 1]), W.games[W.games.length - 1] + " games") + `</div><div class="chart" id="wk" style="margin-top:12px"></div>
+      <h2>Live log</h2><p class="cap">From Dec 14, 2026 every prediction is saved with a timestamp before tip-off and never edited, so the results can't be back-filled. ${M.live.length} saved, ${M.live.filter(r => r.res !== "Pending").length} graded.</p>` +
+      table(["Tip-off (ET)", "Matchup", "Home win chance", "Pick", "Result"], M.live.map(r => [esc(r.tip), esc(r.m), pc0(r.p), esc(r.pick), esc(r.res)]));
+  } else if (MT === "Player projections") {
+    const last = M.props.filter(p => p.season === M.props[M.props.length - 1].season);
+    h += `<div class="grid3">` + last.map(p => metric(p.stat + ": typical miss", p.mae.toFixed(1), Math.round((1 - p.mae / p.avg) * 100) + "% closer than season average", "up")).join("") +
+      `</div><p class="cap">${esc(last[0].season)} so far. "Typical miss" is the average gap between projection and the real number.</p><div class="chart" id="cov"></div>
+      <details><summary>Full table</summary>` + table(["Season", "Stat", "Player-games", "Model miss", "Season-average miss", "Last-5 miss", "Inside 80% range"],
+      M.props.map(p => [p.season, p.stat, p.rows, p.mae.toFixed(2), p.avg.toFixed(2), p.l5.toFixed(2), pc1(p.cov)])) + `</details>`;
+  } else {
+    h += `<div class="card"><p><b>Game winners.</b> A logistic regression built on pregame information only: an <b>Elo rating</b> that moves after every game (more for bigger wins), <b>net rating</b> (points scored minus allowed per 100 possessions) for the season and the last 10 games, and <b>rest</b> (days off, back-to-backs), plus home court.</p>
+    <p><b>Player projections.</b> A gradient-boosted model on each player's recent and season averages, minutes, rest, home or away and the opponent's defense. Ranges come from how far past projections missed, so they cover about 80% of real outcomes.</p>
+    <p><b>Playoff odds.</b> 10,000 simulations of the rest of the season, with a simulated play-in.</p>
+    <p><b>Daily picks.</b> The most confident moneyline, the most confident player over/under, and a two-leg parlay of picks from different games, all at the model's fair odds.</p></div>
+    <h2>What moves the game model most</h2><div class="chart" id="coef"></div><p class="cap">Home court looks small because it's almost always on; its effect sits inside Elo and the model's baseline.</p>`;
+  }
+  $("#main").innerHTML = h + footer();
+  onSeg("mt", v => { MT = v; model(); });
+  if ($("#cal")) {
+    const C = M.calib, mx = Math.max(...C.games);
+    plot("cal", [{x:[0, 1], y:[0, 1], mode:"lines", line:{dash:"dash", color:"#888"}, hoverinfo:"skip"},
+      {x:C.pred, y:C.actual, mode:"lines+markers", line:{color:NAVY}, marker:{size:C.games.map(g => 8 + 16 * g / mx), color:NAVY},
+       customdata:C.games, hovertemplate:"said %{x:.0%}, happened %{y:.0%} (%{customdata} games)<extra></extra>"}],
+      {showlegend:false, xaxis:{title:"Model's home win chance", tickformat:".0%"}, yaxis:{title:"How often home won", tickformat:".0%"}}, 400);
+  }
+  if ($("#wk")) {
+    const W = M.weeks;
+    plot("wk", [{type:"bar", x:W.x, y:W.week, name:"That week", marker:{color:"rgba(29,66,138,.35)"}},
+      {type:"scatter", mode:"lines+markers", x:W.x, y:W.run, name:"Season so far", line:{color:NAVY, width:3}}],
+      {yaxis:{tickformat:".0%", range:[.3, .9]}, shapes:[{type:"line", xref:"paper", x0:0, x1:1, y0:.5, y1:.5, line:{dash:"dot", color:"#888"}}]}, 320);
+  }
+  if ($("#cov")) {
+    const seasons = [...new Set(M.props.map(p => p.season))], cols = [NAVY, RED, "#888"];
+    plot("cov", seasons.map((s, i) => ({type:"bar", name:s, x:M.props.filter(p => p.season === s).map(p => p.stat),
+      y:M.props.filter(p => p.season === s).map(p => p.cov), marker:{color:cols[i % 3]}})),
+      {barmode:"group", yaxis:{tickformat:".0%", range:[.6, .9], title:"Inside the likely range"},
+       shapes:[{type:"line", xref:"paper", x0:0, x1:1, y0:.8, y1:.8, line:{dash:"dot", color:"#888"}}]}, 300);
+  }
+  if ($("#coef")) plot("coef", [{type:"bar", orientation:"h", x:M.coefs.x, y:M.coefs.y, marker:{color:NAVY}}],
+    {xaxis:{title:"Pull toward the home team"}, margin:{l:170, r:12, t:10, b:40}}, 300);
+}
+
+/* ---------------- nav */
+const PAGES = {"Today":today, "Deep stats":deep, "Playoff race":playoffs, "Picks tracker":picks, "Model performance":model};
+let PAGE = "Today";
+function go(p) {
+  PAGE = p; $("#nav").innerHTML = Object.keys(PAGES).map(k => `<button class="${k === p ? "on" : ""}">${esc(k)}</button>`).join("");
+  PAGES[p](); window.scrollTo(0, 0);
+}
+$("#nav").addEventListener("click", e => { const b = e.target.closest("button"); if (b) go(b.textContent); });
+go("Today");
+</script>
+</body>
+</html>
