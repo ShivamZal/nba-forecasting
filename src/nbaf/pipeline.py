@@ -9,7 +9,7 @@ import datetime as dt
 
 import pandas as pd
 
-from . import data, features, model, simulate
+from . import data, features, model, paper, props, simulate
 from .config import CURRENT_SEASON, LOG_DIR, PROC_DIR
 
 PRED_LOG = LOG_DIR / "predictions_log.csv"
@@ -51,7 +51,7 @@ def log_predictions(up: pd.DataFrame) -> int:
     return len(rows)
 
 
-def run(download: bool = True, force: bool = False) -> dict:
+def run(download: bool = True, force: bool = False, with_props: bool = True) -> dict:
     out = {}
     if download:
         # past seasons rarely change; always re-pull the current season
@@ -78,6 +78,46 @@ def run(download: bool = True, force: bool = False) -> dict:
     seeds.to_parquet(PROC_DIR / "sim_seeds.parquet", index=False)
     simulate.standings(feats, CURRENT_SEASON).to_parquet(PROC_DIR / "standings.parquet", index=False)
     out["logged"] = log_predictions(up) if not up.empty else 0
+    if with_props:
+        out.update(run_props(feats, preds, up))
     out["upcoming"] = len(up)
     out["last_game"] = str(feats[feats.completed].game_date.max())
+    return out
+
+
+PROP_KEEP = ["game_id", "season", "test_season", "game_date", "start_utc", "athlete_id", "player",
+             "team_abbr", "opp_abbr", "home_away", "minutes", "min_season"] + [
+    f"{s}{suf}" for s in props.STATS for suf in ["", "_season", "_l5", "_p10", "_p50", "_p90"]]
+
+
+def run_props(feats: pd.DataFrame, game_preds: pd.DataFrame, up: pd.DataFrame) -> dict:
+    out = {}
+    pf = props.build_player_features()
+    bt_preds, bt_sum = props.backtest(pf)
+    bt_sum.to_parquet(PROC_DIR / "props_backtest_summary.parquet", index=False)
+    bt_preds[[c for c in PROP_KEEP if c in bt_preds.columns]].to_parquet(
+        PROC_DIR / "props_backtest_preds.parquet", index=False)
+
+    # retro paper test (walk-forward, clearly labeled as retroactive)
+    paper.retro(game_preds, bt_preds, [2026, CURRENT_SEASON]).to_parquet(
+        PROC_DIR / "paper_retro.parquet", index=False)
+
+    models = props.fit_models(pf[pf.season >= props.FIRST_TRAIN_SEASON])
+    if up.empty:
+        pd.DataFrame().to_parquet(PROC_DIR / "props_upcoming.parquet")
+        return out
+    fut = props.upcoming_frame(up)
+    pp = props.predict(models, fut) if not fut.empty else fut
+    keep = [c for c in PROP_KEEP if c in pp.columns and c not in props.STATS]
+    pp[keep].to_parquet(PROC_DIR / "props_upcoming.parquet", index=False)
+    out["props_upcoming"] = len(pp)
+
+    # today's paper picks (ET slate), logged only before the first involved tip-off
+    now = now_utc()
+    et = up.assign(slate=pd.to_datetime(up.start_utc).dt.tz_convert("America/New_York").dt.date)
+    today = now.tz_convert("America/New_York").date()
+    slate = et[et.slate == today]
+    if not slate.empty and not pp.empty:
+        picks = paper.make_picks(slate, pp[pp.game_id.isin(slate.game_id)])
+        out["paper_logged"] = paper.log_picks(picks, str(today), slate, now)
     return out
