@@ -2,7 +2,8 @@ name: Daily refresh
 
 # Runs after the previous night's games are final and before the earliest
 # tip-off (weekend matinees start around 12 PM ET). Commits refreshed data,
-# the append-only prediction log and the day's paper picks.
+# the append-only prediction log and the day's paper picks to `main`,
+# which is the branch Streamlit Community Cloud deploys from.
 on:
   schedule:
     - cron: "0 15 * * *"     # 15:00 UTC = 10 AM ET (11 AM during daylight time)
@@ -17,16 +18,40 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main          # always refresh the branch the app serves
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
       - run: python scripts/refresh.py
+
+      # Fail loudly instead of committing a stale or empty slate. Without this,
+      # a blocked data source would quietly publish yesterday's numbers.
+      - name: Check the refresh actually produced current data
+        run: |
+          python - <<'PY'
+          import sys
+          import pandas as pd
+          up = pd.read_parquet("data/processed/upcoming.parquet")
+          feats = pd.read_parquet("data/processed/features.parquet")
+          today = pd.Timestamp.utcnow().normalize().tz_localize(None)
+          if up.empty:
+              sys.exit("upcoming.parquet is empty - the schedule fetch failed")
+          newest_game = pd.to_datetime(up.game_date).max()
+          if newest_game < today:
+              sys.exit(f"no upcoming games on/after {today:%Y-%m-%d} (newest {newest_game:%Y-%m-%d})")
+          last_result = pd.to_datetime(feats.loc[feats.completed, "game_date"]).max()
+          if (today - last_result).days > 3:
+              sys.exit(f"results stop at {last_result:%Y-%m-%d}, more than 3 days behind")
+          print(f"OK - games through {newest_game:%Y-%m-%d}, results through {last_result:%Y-%m-%d}")
+          PY
+
       - name: Commit refreshed outputs
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/processed/*.parquet data/logs/*.csv
           git diff --cached --quiet || git commit -m "Daily refresh $(date -u +%F)"
-          git push
+          git push origin HEAD:main
