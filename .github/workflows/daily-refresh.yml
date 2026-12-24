@@ -6,7 +6,13 @@ name: Daily refresh
 # which is the branch Streamlit Community Cloud deploys from.
 on:
   schedule:
-    - cron: "0 15 * * *"     # 15:00 UTC = 10 AM ET (11 AM during daylight time)
+    # GitHub can start scheduled runs hours late or skip them, most often on
+    # the hour. Three off-the-hour tries keep the day's data and picks on
+    # time; a run with nothing new commits nothing, and picks are logged once
+    # per day, only before the first tip-off.
+    - cron: "23 13 * * *"    # 8:23 AM ET
+    - cron: "23 15 * * *"    # 10:23 AM ET
+    - cron: "23 20 * * *"    # 3:23 PM ET, backstop for late results
   workflow_dispatch:
 
 permissions:
