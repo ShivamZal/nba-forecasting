@@ -4,9 +4,9 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from nbaf.config import CURRENT_SEASON, LOG_DIR
+from nbaf.config import CURRENT_SEASON
 from nbaf.model import calibration_table
-from nbaf.ui import footer, header, load, pct, season_label
+from nbaf.ui import footer, header, load, load_log, pct, season_label
 
 header("Model performance", "How good the forecasts have been, tested only on games the model hadn't seen.")
 
@@ -78,9 +78,9 @@ with tab2:
     st.markdown("**Live log**")
     st.caption("From Dec 14, 2026 every prediction is saved with a timestamp before tip-off and "
                "never edited, so the results can't be back-filled.")
-    path = LOG_DIR / "predictions_log.csv"
-    if path.exists():
-        log = pd.read_csv(path).merge(feats[["game_id", "completed", "home_win"]], on="game_id", how="left")
+    log = load_log("predictions_log")
+    if not log.empty:
+        log = log.merge(feats[["game_id", "completed", "home_win"]], on="game_id", how="left")
         done = log[log.completed == True]  # noqa: E712
         log["Matchup"] = log.away_abbr + " @ " + log.home_abbr
         log["Tip-off (ET)"] = pd.to_datetime(log.start_utc).dt.tz_convert("America/New_York").dt.strftime("%b %d %-I:%M %p")

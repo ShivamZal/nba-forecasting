@@ -2,11 +2,25 @@
 from __future__ import annotations
 
 import html
+import io
+import os
+import urllib.request
 
 import pandas as pd
 import streamlit as st
 
-from .config import PROC_DIR, SOURCE_LABEL
+from .config import LOG_DIR, PROC_DIR, SOURCE_LABEL
+
+# The daily refresh commits new data to main, but Streamlit Community Cloud
+# doesn't always redeploy after a bot push. So the app reads the data files
+# straight from the repo's main branch and keeps them for 15 minutes, then
+# falls back to the copy deployed with the app if GitHub can't be reached.
+# Set NBAF_DATA_URL to an empty string to read local files only.
+DATA_URL = os.environ.get(
+    "NBAF_DATA_URL",
+    "https://raw.githubusercontent.com/ShivamZal/nba-forecasting/main",
+).rstrip("/")
+CACHE_SECONDS = 15 * 60
 
 ET = "America/New_York"
 DISCLAIMER = ("Probabilistic forecasting project for analysis and education. "
@@ -35,12 +49,43 @@ def setup() -> None:
     st.markdown(CSS, unsafe_allow_html=True)
 
 
-@st.cache_data(ttl=3600)
+def _fetch(rel_path: str) -> bytes | None:
+    """Latest copy of a repo file from main, or None if it can't be fetched."""
+    if not DATA_URL:
+        return None
+    try:
+        with urllib.request.urlopen(f"{DATA_URL}/{rel_path}", timeout=15) as r:
+            return r.read() if r.status == 200 else None
+    except Exception:
+        return None
+
+
+@st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
 def load(name: str) -> pd.DataFrame:
+    rel = f"data/processed/{name}.parquet"
+    raw = _fetch(rel)
+    if raw is not None:
+        try:
+            return pd.read_parquet(io.BytesIO(raw))
+        except Exception:
+            pass
     path = PROC_DIR / f"{name}.parquet"
     if not path.exists():
         return pd.DataFrame()
     return pd.read_parquet(path)
+
+
+@st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
+def load_log(name: str) -> pd.DataFrame:
+    """A CSV from data/logs, read the same way as load()."""
+    raw = _fetch(f"data/logs/{name}.csv")
+    if raw is not None:
+        try:
+            return pd.read_csv(io.BytesIO(raw))
+        except Exception:
+            pass
+    path = LOG_DIR / f"{name}.csv"
+    return pd.read_csv(path) if path.exists() else pd.DataFrame()
 
 
 def season_label(s: int) -> str:
